@@ -1,0 +1,53 @@
+// =============================================================================
+// ChromeOS GM3 (Jelly) Blur & Window Geometry Rules for Niri 26.04+
+// =============================================================================
+//
+// Usage:
+//   Include this generated file from `~/.config/niri/config.kdl`:
+//     include "chromeos-blur.kdl"
+//
+//   Placeholder defaults (ChromeOS sigma 30px equivalent, 12px window corners):
+//     {{BLUR_PASSES}}          = 3      (clamp(round(blurSigma / 10), 1, 5))
+//     {{BLUR_OFFSET}}          = 3.0    (blurSigma / 10.0)
+//     {{BLUR_NOISE}}           = 0.02   (subtle anti-banding glass grain)
+//     {{BLUR_SATURATION}}      = 1.1    (GM3 chroma preservation behind glass)
+//     {{BLUR_ENABLED}}         = true   (true | false)
+//     {{WINDOW_CORNER_RADIUS}} = 12     (ChromeOS Ash restored window radius)
+//
+// Notes:
+//   - Requires Niri 26.04+ with `ext-background-effects` blur support.
+//   - `xray false` ensures Noctalia's Shelf, Quick Settings, Notification Center,
+//     and Bubble Launcher blur the real windows beneath them rather than cutting
+//     through to the wallpaper.
+//   - Focus ring & border colors remain managed by Noctalia's built-in `niri`
+//     template (`include "noctalia.kdl"`).
+// =============================================================================
+
+blur {
+    passes {{BLUR_PASSES}}
+    offset {{BLUR_OFFSET}}
+    noise {{BLUR_NOISE}}
+    saturation {{BLUR_SATURATION}}
+}
+
+// Blur all Noctalia v5.6.0 shell surfaces (Shelf, Quick Settings, Launcher,
+// Notification toasts/center, OSD, attached panels) without wallpaper x-ray.
+layer-rule {
+    match namespace="^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
+    background-effect {
+        blur {{BLUR_ENABLED}}
+        xray false
+    }
+}
+
+// ChromeOS GM3 restored/tiled window geometry: 12px rounded corners with clipping.
+window-rule {
+    geometry-corner-radius {{WINDOW_CORNER_RADIUS}}
+    clip-to-geometry true
+}
+
+// Optional: square corners for fullscreen windows (uncomment if desired).
+// window-rule {
+//     match is-floating=false
+//     geometry-corner-radius 0
+// }

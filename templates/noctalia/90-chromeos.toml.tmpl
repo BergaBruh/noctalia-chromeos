@@ -1,0 +1,238 @@
+# =============================================================================
+# ChromeOS GM3 (Jelly) Drop-In Profile for Noctalia Shell v5.6.0
+# =============================================================================
+#
+# Usage:
+#   This file is the canonical reference template for `90-chromeos.toml`.
+#   The Theme Engine (`node engine/src/cli.ts compile` / `apply`) generates a
+#   concrete `~/.config/noctalia/90-chromeos.toml` from `chromeos-theme.json`.
+#
+#   Placeholder defaults (ChromeOS Authentic Dark, seed #669df6, tonal_spot):
+#     {{COLOR_MODE}}               = dark          (dark | light | auto)
+#     {{PALETTE_NAME}}             = ChromeOS      (custom palette in palettes/)
+#     {{FONT_FAMILY}}              = Noto Sans     (or Google Sans Text if installed)
+#     {{TYPOGRAPHY_SCALE}}         = 1.0           (0.85 .. 1.25)
+#     {{CORNER_RADIUS_SCALE}}      = 2.0           (min(2.0, 2.0 * geometry.radiusScale): 24px panels, 18px cards)
+#     {{BLUR_ENABLED}}             = true          (true | false)
+#     {{PANEL_TRANSPARENCY_MODE}}  = glass         (glass | soft | solid)
+#     {{PANEL_BORDER_COLOR}}       = #ffffff14     (#ffffff14 dark | #00000014 light; translucent 8-digit hex)
+#     {{SHELF_POSITION}}           = bottom        (bottom | left | right)
+#     {{SHELF_HEIGHT}}             = 48            (48 dense | 52 semi_dense | 56 comfortable)
+#     {{SHELF_OPACITY}}            = 0.90          (0.65 .. 1.00; 1.00 when blur off)
+#     {{SHELF_MARGIN_EDGE}}        = 0             (0 docked | 8 floating)
+#     {{SHELF_MARGIN_ENDS}}        = 0             (0 docked | 12 floating)
+#     {{SHELF_RADIUS}}             = 0             (0 docked | 24 floating)
+#     {{SHELF_AUTO_HIDE}}          = false         (true | false)
+#     {{SHOW_DATE_PILL}}           = true          (true | false)
+#     {{TOAST_OPACITY}}            = 0.80          (0.65 .. 1.00; 1.00 when blur off)
+#     {{HIGHLIGHT_BORDER_ENABLED}} = true          (true | false)
+#     {{BUBBLE_SHADOW_ENABLED}}    = false         (true | false)
+#     {{WORK_AREA_PADDING}}        = 8             (0 .. 24)
+#     {{MOTION_ENABLED}}           = true          (true | false)
+#     {{ANIMATION_SPEED}}          = 1.0           (1.0 / motion.durationScale)
+#
+# Note on precedence:
+#   Noctalia merges `~/.config/noctalia/*.toml` alphabetically, then applies
+#   GUI overrides from `~/.local/state/noctalia/settings.toml`. Use
+#   `scripts/install.sh` or `node engine/src/cli.ts apply` to sync shadowed
+#   keys (such as `widget.taskbar.colorize_icons`, `shell.corner_radius_scale`,
+#   and border flags) via `noctalia msg config-set`.
+# =============================================================================
+
+[theme]
+mode              = "{{COLOR_MODE}}"
+shell_mode        = "follow"
+source            = "custom"
+custom_palette    = "{{PALETTE_NAME}}"
+wallpaper_scheme  = "m3-tonal-spot"
+pure_black_dark   = false
+sync_color_scheme = true
+terminal_colors   = "palette"
+
+[accessibility]
+font_scale = {{TYPOGRAPHY_SCALE}}
+ui_scale   = 1.0
+
+[shell]
+font_family         = "{{FONT_FAMILY}}"
+corner_radius_scale = {{CORNER_RADIUS_SCALE}}
+button_borders      = false
+card_borders        = false
+input_borders       = false
+popup_borders       = false
+popup_shadows       = {{BUBBLE_SHADOW_ENABLED}}
+time_format         = "{:%H:%M}"
+date_format         = "%a, %b %d"
+
+[shell.animation]
+enabled = {{MOTION_ENABLED}}
+speed   = {{ANIMATION_SPEED}}
+
+# -----------------------------------------------------------------------------
+# Floating Glass Panels & ChromeOS Bubble Launcher (640px, bottom-left, grid)
+# -----------------------------------------------------------------------------
+[shell.panel]
+transparency_mode              = "{{PANEL_TRANSPARENCY_MODE}}"
+borders                        = {{HIGHLIGHT_BORDER_ENABLED}}
+border_color                   = "{{PANEL_BORDER_COLOR}}"
+border_width                   = 1.0
+shadow                         = {{BUBBLE_SHADOW_ENABLED}}
+floating_offset                = {{WORK_AREA_PADDING}}
+launcher_placement             = "floating"
+launcher_position              = "bottom_left"
+control_center_placement       = "floating"
+control_center_position        = "bottom_right"
+open_near_click_launcher       = false
+open_near_click_control_center = false
+
+[shell.launcher]
+app_grid        = true
+search_position = "top"
+width           = 640
+categories      = true
+sort_by_usage   = true
+track_usage     = true
+show_icons      = true
+colorize_icons  = false
+compact         = false
+default_view    = "recent"
+
+# Disable Noctalia's separate floating dock so the ChromeOS Shelf owns the edge.
+[dock]
+enabled = false
+
+# -----------------------------------------------------------------------------
+# ChromeOS Shelf (48px borderless bottom bar + blur + Status Area pills)
+# -----------------------------------------------------------------------------
+[bar]
+order = ["chromeos_shelf"]
+
+[bar.chromeos_shelf]
+enabled              = true
+position             = "{{SHELF_POSITION}}"
+layer                = "top"
+thickness            = {{SHELF_HEIGHT}}
+background_opacity   = {{SHELF_OPACITY}}
+compositor_blur      = {{BLUR_ENABLED}}
+border_width         = 0.0
+shadow               = false
+contact_shadow       = false
+concave_edge_corners = false
+margin_edge          = {{SHELF_MARGIN_EDGE}}
+margin_ends          = {{SHELF_MARGIN_ENDS}}
+margin_opposite_edge = 0
+radius               = {{SHELF_RADIUS}}
+padding              = 8
+widget_spacing       = 8
+auto_hide            = {{SHELF_AUTO_HIDE}}
+reserve_space        = true
+hover_highlight      = true
+capsule              = false
+capsule_fill         = "surface_container_high"
+capsule_opacity      = 0.72
+capsule_padding      = 12.0
+capsule_thickness    = 0.68
+capsule_border_width = 0.0
+start                = ["launcher"]
+center               = ["taskbar"]
+# Mounts the `chromeos/shell:shelf-status` Luau widget directly (capsule = false)
+# so the Status Area renders the native ChromeOS unread badge + Date pill +
+# Status pill with zero nested bar capsules.
+end                  = ["chromeos_status"]
+
+# -----------------------------------------------------------------------------
+# Shelf Widgets (32-36px full-color app icons + ChromeOS HomeButton & Status)
+# -----------------------------------------------------------------------------
+[widget.chromeos_status]
+type    = "chromeos/shell:shelf-status"
+capsule = false
+
+[plugin_settings."chromeos/shell"]
+show_date_pill   = {{SHOW_DATE_PILL}}
+highlight_border = {{HIGHLIGHT_BORDER_ENABLED}}
+[widget.launcher]
+type            = "launcher"
+glyph           = "circle-dot"
+scale           = 1.35
+capsule         = true
+capsule_fill    = "surface_container_high"
+capsule_opacity = 0.72
+capsule_padding = 8.0
+
+[widget.taskbar]
+type                   = "taskbar"
+icon_scale             = 2.0
+scale                  = 1.1
+item_spacing           = 10
+colorize_icons         = false
+show_active_indicator  = true
+active_indicator_color = "on_surface"
+
+[widget.date]
+type   = "clock"
+format = "{:%a, %b %d}"
+
+[widget.date.actions]
+left  = "panel-toggle control-center calendar"
+right = "panel-toggle chromeos/shell:customizer"
+
+[widget.clock]
+type   = "clock"
+format = "{:%H:%M}"
+anchor = false
+
+[widget.clock.actions]
+left  = "panel-toggle chromeos/shell:quick-settings"
+right = "panel-toggle chromeos/shell:customizer"
+
+[widget.network]
+type       = "network"
+show_label = false
+
+[widget.network.actions]
+left = "panel-toggle chromeos/shell:quick-settings"
+
+[widget.volume]
+type = "volume"
+
+[widget.volume.actions]
+left = "panel-toggle chromeos/shell:quick-settings"
+
+[widget.battery]
+type = "battery"
+
+[widget.battery.actions]
+left = "panel-toggle chromeos/shell:quick-settings"
+
+# -----------------------------------------------------------------------------
+# ChromeOS Floating Notification Toasts (bottom-right, 384px, borderless glass)
+# -----------------------------------------------------------------------------
+[notification]
+position            = "bottom_right"
+width               = 384
+background_opacity  = {{TOAST_OPACITY}}
+border              = false
+border_width        = 0.0
+group_by_app        = true
+collapse_on_dismiss = true
+show_actions        = true
+show_app_name       = true
+show_progress_bar   = true
+offset_x            = {{WORK_AREA_PADDING}}
+offset_y            = {{WORK_AREA_PADDING}}
+newest_on_edge      = true
+
+# -----------------------------------------------------------------------------
+# ChromeOS-Aligned OSD (bottom-center borderless pill above Shelf)
+# -----------------------------------------------------------------------------
+[osd]
+enabled            = true
+position           = "bottom_center"
+position_vertical  = "bottom_center"
+orientation        = "horizontal"
+background_opacity = {{SHELF_OPACITY}}
+border             = false
+border_width       = 0.0
+offset_x           = {{WORK_AREA_PADDING}}
+offset_y           = {{WORK_AREA_PADDING}}
+hide_delay_ms      = 1400

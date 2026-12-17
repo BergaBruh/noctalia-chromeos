@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://noctalia-chromeos.local/schemas/chromeos-theme.schema.json",
+  "title": "ChromeOS Theme Configuration for Noctalia Shell",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "color",
+    "material",
+    "geometry",
+    "shelf",
+    "quickSettings",
+    "typography",
+    "motion"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "preset": {
+      "type": "string",
+      "enum": [
+        "authentic-dark",
+        "authentic-light",
+        "vibrant-dark",
+        "expressive-dark",
+        "neutral-dark",
+        "static-blue",
+        "opaque-performance",
+        "compact-dark",
+        "authentic_dark",
+        "authentic_light",
+        "vibrant_dark",
+        "expressive_dark",
+        "neutral_dark",
+        "static_blue",
+        "opaque_performance",
+        "compact_dark",
+        "custom"
+      ],
+      "default": "authentic-dark"
+    },
+    "color": {
+      "type": "object",
+      "required": ["mode", "source", "seedColor", "scheme", "harmonizeStatus"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["dark", "light", "auto"],
+          "default": "dark"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["wallpaper", "static"],
+          "default": "static"
+        },
+        "seedColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "default": "#669df6"
+        },
+        "scheme": {
+          "type": "string",
+          "enum": ["tonal_spot", "vibrant", "neutral", "expressive", "static"],
+          "default": "tonal_spot"
+        },
+        "specVersion": {
+          "type": "string",
+          "enum": ["2021", "2025"],
+          "default": "2021"
+        },
+        "harmonizeStatus": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "required": [
+        "blurEnabled",
+        "blurSigma",
+        "blurQuality",
+        "surfaceOpacity",
+        "toastOpacity",
+        "highlightBorder",
+        "bubbleShadow"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "blurEnabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "blurSigma": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "default": 30
+        },
+        "blurQuality": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1.0,
+          "default": 0.33
+        },
+        "surfaceOpacity": {
+          "type": "number",
+          "minimum": 0.65,
+          "maximum": 1.0,
+          "default": 0.9
+        },
+        "toastOpacity": {
+          "type": "number",
+          "minimum": 0.65,
+          "maximum": 1.0,
+          "default": 0.8
+        },
+        "highlightBorder": {
+          "type": "object",
+          "required": ["enabled", "innerOpacityScale"],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "innerOpacityScale": {
+              "type": "number",
+              "minimum": 0.0,
+              "maximum": 2.0,
+              "default": 1.0
+            }
+          }
+        },
+        "bubbleShadow": {
+          "type": "string",
+          "enum": ["none", "elevation_4", "elevation_12", "elevation_24"],
+          "default": "none"
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "required": [
+        "radiusScale",
+        "bubbleRadius",
+        "launcherRadius",
+        "cardRadius",
+        "stackedInnerRadius",
+        "windowCornerRadius",
+        "workAreaPadding"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "radiusScale": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.5,
+          "default": 1.0
+        },
+        "bubbleRadius": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 32,
+          "default": 24
+        },
+        "launcherRadius": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 28,
+          "default": 16
+        },
+        "cardRadius": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 24,
+          "default": 16
+        },
+        "stackedInnerRadius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12,
+          "default": 4
+        },
+        "windowCornerRadius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 12
+        },
+        "workAreaPadding": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24,
+          "default": 8
+        }
+      }
+    },
+    "shelf": {
+      "type": "object",
+      "required": [
+        "position",
+        "density",
+        "style",
+        "opaqueOnMaximized",
+        "showDatePill",
+        "autoHide"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "type": "string",
+          "enum": ["bottom", "left", "right"],
+          "default": "bottom"
+        },
+        "density": {
+          "type": "string",
+          "enum": ["dense", "semi_dense", "comfortable"],
+          "default": "dense"
+        },
+        "style": {
+          "type": "string",
+          "enum": ["docked", "floating"],
+          "default": "docked"
+        },
+        "opaqueOnMaximized": {
+          "type": "boolean",
+          "default": true
+        },
+        "showDatePill": {
+          "type": "boolean",
+          "default": true
+        },
+        "autoHide": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "quickSettings": {
+      "type": "object",
+      "required": [
+        "width",
+        "detailedViewHeight",
+        "showMediaPlayer",
+        "showBatteryPill"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 360,
+          "maximum": 440,
+          "default": 400
+        },
+        "detailedViewHeight": {
+          "type": "integer",
+          "minimum": 380,
+          "maximum": 560,
+          "default": 464
+        },
+        "showMediaPlayer": {
+          "type": "boolean",
+          "default": true
+        },
+        "showBatteryPill": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "required": ["displayFamily", "uiFamily", "fallbackStack", "scale"],
+      "additionalProperties": false,
+      "properties": {
+        "displayFamily": {
+          "type": "string",
+          "minLength": 1,
+          "default": "Google Sans"
+        },
+        "uiFamily": {
+          "type": "string",
+          "minLength": 1,
+          "default": "Google Sans Text"
+        },
+        "fallbackStack": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": ["Product Sans", "Inter", "Roboto", "Noto Sans", "sans-serif"]
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.85,
+          "maximum": 1.25,
+          "default": 1.0
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "required": ["enabled", "durationScale"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "durationScale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5,
+          "default": 1.0
+        }
+      }
+    },
+    "resolvedTokens": {
+      "type": "object",
+      "description": "Optional pre-computed token snapshot written by the engine or Visual Editor.",
+      "properties": {
+        "activeMode": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "colors": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "noctaliaPaletteV2": {
+          "type": "object",
+          "properties": {
+            "dark": {
+              "type": "object",
+              "additionalProperties": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            },
+            "light": {
+              "type": "object",
+              "additionalProperties": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

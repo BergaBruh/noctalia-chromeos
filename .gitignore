@@ -1,0 +1,29 @@
+# Rust / Cargo
+studio/target/
+target/
+**/*.rs.bk
+
+# Node / TypeScript
+node_modules/
+dist/
+.pnpm-store/
+*.tsbuildinfo
+
+# Environment & local temp files
+.env
+.env.*
+tmp/
+*.tmp
+*.bak
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

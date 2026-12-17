@@ -1,0 +1,96 @@
+id           = "chromeos/shell"
+name         = "ChromeOS Shell"
+version      = "1.0.0"
+plugin_api   = 52
+author       = "chromeos"
+license      = "MIT"
+icon         = "palette"
+description  = "ChromeOS GM3 (Jelly) Status Area, Quick Settings bubble, Notification Center, and In-Shell Theme Customizer."
+tags         = ["chromeos", "material3", "theming", "quick-settings", "notifications", "status"]
+dependencies = ["node"]
+
+# ── Shared plugin-level settings ──────────────────────────────────────────────
+
+[[setting]]
+key             = "repo_path"
+type            = "folder"
+label_key       = "settings.repo_path.label"
+description_key = "settings.repo_path.description"
+default         = ""
+
+[[setting]]
+key             = "show_date_pill"
+type            = "bool"
+label_key       = "settings.show_date_pill.label"
+description_key = "settings.show_date_pill.description"
+default         = true
+
+[[setting]]
+key             = "show_media_card"
+type            = "bool"
+label_key       = "settings.show_media_card.label"
+description_key = "settings.show_media_card.description"
+default         = true
+
+[[setting]]
+key             = "show_battery_pill"
+type            = "bool"
+label_key       = "settings.show_battery_pill.label"
+description_key = "settings.show_battery_pill.description"
+default         = true
+
+[[setting]]
+key             = "highlight_border"
+type            = "bool"
+label_key       = "settings.highlight_border.label"
+description_key = "settings.highlight_border.description"
+default         = true
+
+# ── Service: Live D-Bus Notification Capture ──────────────────────────────────
+
+[[service]]
+id    = "notif-watcher"
+entry = "notif_service.luau"
+
+# ── Bar Widget: ChromeOS Status Area + Date/Status Pills ──────────────────────
+
+[[widget]]
+id              = "shelf-status"
+entry           = "shelf_status.luau"
+hover_highlight = false
+
+# ── Panel: ChromeOS Quick Settings Bubble ─────────────────────────────────────
+# Fixed numeric heights avoid PluginPanel's height="content" max_height first-frame flash.
+# PanelManager applies Style::panelPadding (14px * 2 = 28px) natively around each panel,
+# so 412px outer width yields ChromeOS's exact 384px inner content width.
+
+[[panel]]
+id        = "quick-settings"
+entry     = "quick_settings.luau"
+width     = 412
+height    = 420
+placement = "floating"
+position  = "bottom_right"
+layer     = "overlay"
+
+# ── Panel: ChromeOS Grouped Notification Center ───────────────────────────────
+
+[[panel]]
+id        = "notifications"
+entry     = "notifications.luau"
+width     = 412
+height    = 440
+placement = "floating"
+position  = "bottom_right"
+layer     = "overlay"
+
+# ── Panel: In-Shell ChromeOS Theme Customizer ─────────────────────────────────
+
+[[panel]]
+id        = "customizer"
+entry     = "customizer.luau"
+width     = 500
+height    = 680
+placement = "floating"
+position  = "center"
+layer     = "overlay"

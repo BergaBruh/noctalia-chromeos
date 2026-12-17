@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "name": "ChromeOS Authentic Light",
+  "description": "Default ChromeOS GM3/Jelly light theme derived from Google Blue 400 (#669df6) with frosted light surface3 blur and crisp 16% specular HighlightBorder.",
+  "preset": "authentic-light",
+  "color": {
+    "mode": "light",
+    "source": "static",
+    "seedColor": "#669df6",
+    "scheme": "tonal_spot",
+    "harmonizeStatus": true
+  },
+  "material": {
+    "blurEnabled": true,
+    "blurSigma": 30,
+    "blurQuality": 0.33,
+    "surfaceOpacity": 0.9,
+    "toastOpacity": 0.8,
+    "highlightBorder": {
+      "enabled": true,
+      "innerOpacityScale": 1.0
+    },
+    "bubbleShadow": "none"
+  },
+  "geometry": {
+    "radiusScale": 1.0,
+    "bubbleRadius": 24,
+    "launcherRadius": 16,
+    "cardRadius": 16,
+    "stackedInnerRadius": 4,
+    "windowCornerRadius": 12,
+    "workAreaPadding": 8
+  },
+  "shelf": {
+    "position": "bottom",
+    "density": "dense",
+    "style": "docked",
+    "opaqueOnMaximized": true,
+    "showDatePill": true,
+    "autoHide": false
+  },
+  "quickSettings": {
+    "width": 400,
+    "detailedViewHeight": 464,
+    "showMediaPlayer": true,
+    "showBatteryPill": true
+  },
+  "typography": {
+    "displayFamily": "Google Sans",
+    "uiFamily": "Google Sans Text",
+    "fallbackStack": ["Product Sans", "Inter", "Roboto", "Noto Sans", "sans-serif"],
+    "scale": 1.0
+  },
+  "motion": {
+    "enabled": true,
+    "durationScale": 1.0
+  }
+}

@@ -1,0 +1,12 @@
+[[plugin]]
+id           = "chromeos/shell"
+name         = "ChromeOS Shell"
+version      = "1.0.0"
+author       = "chromeos"
+license      = "MIT"
+icon         = "palette"
+description  = "ChromeOS GM3 (Jelly) Status Area, Quick Settings bubble, Notification Center, and In-Shell Theme Customizer for Noctalia v5."
+deprecated   = false
+plugin_api   = 52
+tags         = ["chromeos", "material3", "theming", "quick-settings", "notifications", "status"]
+dependencies = ["node"]

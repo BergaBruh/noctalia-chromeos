@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "name": "ChromeOS Static Blue",
+  "description": "Fixed manual ChromeOS kStatic palette (#669df6) ignoring wallpaper extraction, with opaque performance fallback (matching ChromeOS <= 4 GiB mode).",
+  "preset": "static-blue",
+  "color": {
+    "mode": "dark",
+    "source": "static",
+    "seedColor": "#669df6",
+    "scheme": "static",
+    "harmonizeStatus": true
+  },
+  "material": {
+    "blurEnabled": false,
+    "blurSigma": 0,
+    "blurQuality": 0.33,
+    "surfaceOpacity": 1.0,
+    "toastOpacity": 1.0,
+    "highlightBorder": {
+      "enabled": true,
+      "innerOpacityScale": 1.0
+    },
+    "bubbleShadow": "elevation_12"
+  },
+  "geometry": {
+    "radiusScale": 1.0,
+    "bubbleRadius": 24,
+    "launcherRadius": 16,
+    "cardRadius": 16,
+    "stackedInnerRadius": 4,
+    "windowCornerRadius": 12,
+    "workAreaPadding": 8
+  },
+  "shelf": {
+    "position": "bottom",
+    "density": "dense",
+    "style": "docked",
+    "opaqueOnMaximized": true,
+    "showDatePill": true,
+    "autoHide": false
+  },
+  "quickSettings": {
+    "width": 400,
+    "detailedViewHeight": 464,
+    "showMediaPlayer": true,
+    "showBatteryPill": true
+  },
+  "typography": {
+    "displayFamily": "Google Sans",
+    "uiFamily": "Google Sans Text",
+    "fallbackStack": ["Product Sans", "Inter", "Roboto", "Noto Sans", "sans-serif"],
+    "scale": 1.0
+  },
+  "motion": {
+    "enabled": true,
+    "durationScale": 1.0
+  }
+}
