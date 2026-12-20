@@ -60,18 +60,20 @@ entry           = "shelf_status.luau"
 hover_highlight = false
 
 # ── Panel: ChromeOS Quick Settings Bubble ─────────────────────────────────────
-# Fixed numeric heights avoid PluginPanel's height="content" max_height first-frame flash.
+# Size height to content (with max_height headroom) so the optional MPRIS media
+# card expands the bubble upward instead of pushing the footer past the bottom edge.
 # PanelManager applies Style::panelPadding (14px * 2 = 28px) natively around each panel,
 # so 412px outer width yields ChromeOS's exact 384px inner content width.
 
 [[panel]]
-id        = "quick-settings"
-entry     = "quick_settings.luau"
-width     = 412
-height    = 420
-placement = "floating"
-position  = "bottom_right"
-layer     = "overlay"
+id         = "quick-settings"
+entry      = "quick_settings.luau"
+width      = 412
+height     = "content"
+max_height = 520
+placement  = "floating"
+position   = "bottom_right"
+layer      = "overlay"
 
 # ── Panel: ChromeOS Grouped Notification Center ───────────────────────────────
 

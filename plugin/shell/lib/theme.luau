@@ -570,12 +570,17 @@ function M.highlightFrame(tokens, themeCfg, opts, children)
   local useHighlightBorder = (pluginHb ~= false) and themeHb
 
   if fill == nil then
-    return ui.column({
+    local rootProps = {
       padding = innerPadding,
       gap = innerGap,
       width = options.width,
-      flexGrow = 1,
-    }, children)
+    }
+    if options.flexGrow == nil then
+      rootProps.flexGrow = 1
+    elseif options.flexGrow ~= false then
+      rootProps.flexGrow = options.flexGrow
+    end
+    return ui.column(rootProps, children)
   end
 
   if not useHighlightBorder then

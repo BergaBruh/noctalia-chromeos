@@ -721,9 +721,6 @@ render = function()
 
   table.insert(sections, ui.column({ key = "sliders", gap = 8 }, sliderGroup))
 
-  -- Keep footer anchored smoothly at the bottom of the fixed 412x420 panel
-  table.insert(sections, ui.spacer({ key = "footer-spacer", flexGrow = 1 }))
-
   -- Footer: Power + Battery Pill (left) | Lock + Notifications + Customizer + Settings (right)
   local leftFooter = {
     footerIconButton(tokens, themeCfg, {
@@ -791,6 +788,7 @@ render = function()
     radius = bubbleRadius,
     padding = 0,
     gap = 10,
+    flexGrow = false,
   }, sections))
 end
 
