@@ -15,6 +15,8 @@
   "shelf.tooltip.quick_settings": "Open ChromeOS Quick Settings (Right-click for Customizer)",
 
   "qs.wifi": "Wi-Fi",
+  "qs.network": "Network",
+  "qs.ethernet": "Ethernet",
   "qs.bluetooth": "Bluetooth",
   "qs.dnd": "Do Not Disturb",
   "qs.night_light": "Night Light",

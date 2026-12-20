@@ -15,6 +15,8 @@
   "shelf.tooltip.quick_settings": "Открыть ChromeOS Quick Settings (ПКМ — кастомизатор)",
 
   "qs.wifi": "Wi-Fi",
+  "qs.network": "Сеть",
+  "qs.ethernet": "Ethernet",
   "qs.bluetooth": "Bluetooth",
   "qs.dnd": "Не беспокоить",
   "qs.night_light": "Ночной свет",

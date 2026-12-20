@@ -252,6 +252,29 @@ function M.toggleWifi()
   noctalia.runAsync({ "noctalia", "msg", "wifi-toggle" })
 end
 
+function M.getEthernet(cb)
+  if not noctalia.commandExists("nmcli") then
+    cb(false, "")
+    return
+  end
+  noctalia.runAsync({ "nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev" }, function(res)
+    if res ~= nil and res.exitCode == 0 then
+      for line in (res.stdout or ""):gmatch("[^\r\n]+") do
+        local devType, devState, conn = line:match("^([^:]+):([^:]+):(.*)$")
+        if devType == "ethernet" and devState == "connected" then
+          local name = trim(conn or "")
+          if name == "--" then
+            name = ""
+          end
+          cb(true, name)
+          return
+        end
+      end
+    end
+    cb(false, "")
+  end)
+end
+
 -- ── Bluetooth (noctalia msg + bluetoothctl) ──────────────────────────────────
 
 function M.getBluetooth(cb)

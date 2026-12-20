@@ -11,6 +11,8 @@ local System = require("./lib/system.luau")
 local state = {
   wifiOn = true,
   wifiSsid = "",
+  ethOn = false,
+  ethName = "",
   btOn = false,
   dndOn = false,
   battery = nil,
@@ -46,6 +48,8 @@ local function publishSnapshot()
   noctalia.state.set("chromeos_sys_snapshot", {
     wifiOn = state.wifiOn,
     wifiSsid = state.wifiSsid,
+    ethOn = state.ethOn,
+    ethName = state.ethName,
     btOn = state.btOn,
     dndOn = state.dndOn,
     battery = state.battery,
@@ -53,16 +57,22 @@ local function publishSnapshot()
 end
 
 local function refreshStatusAsync()
-  local pending = 4
+  local pending = 5
   local function done()
     pending -= 1
     if pending == 0 then
       publishSnapshot()
+      renderWidget()
     end
   end
   System.getWifi(function(on, ssid)
     state.wifiOn = on
     state.wifiSsid = ssid or ""
+    done()
+  end)
+  System.getEthernet(function(on, name)
+    state.ethOn = on
+    state.ethName = name or ""
     done()
   end)
   System.getBluetooth(function(on)
@@ -276,21 +286,21 @@ renderWidget = function()
     color = statusFg,
   }))
 
+  local netActive = state.ethOn or state.wifiOn
+  local netGlyph = state.ethOn and "network" or (state.wifiOn and "wifi" or "wifi-off")
   table.insert(statusItems, ui.glyph({
     key = "wifi",
-    name = state.wifiOn and "wifi" or "wifi-off",
+    name = netGlyph,
     size = 18,
-    color = state.wifiOn and statusFg or statusMuted,
+    color = netActive and statusFg or statusMuted,
   }))
 
-  if state.btOn then
-    table.insert(statusItems, ui.glyph({
-      key = "bt",
-      name = "bluetooth",
-      size = 18,
-      color = statusFg,
-    }))
-  end
+  table.insert(statusItems, ui.glyph({
+    key = "bt",
+    name = state.btOn and "bluetooth" or "bluetooth-off",
+    size = 18,
+    color = state.btOn and statusFg or statusMuted,
+  }))
 
   local batIcon = batteryGlyph(state.battery)
   if batIcon ~= nil and state.battery ~= nil then
@@ -357,6 +367,34 @@ end
 -- Live accent sync when Quick Settings or Notification Center opens/closes
 noctalia.state.watch("chromeos_qs_open", function(val)
   state.qsOpen = val == true
+  renderWidget()
+end)
+
+noctalia.state.watch("chromeos_sys_snapshot", function(snap)
+  if type(snap) ~= "table" then
+    return
+  end
+  if type(snap.wifiOn) == "boolean" then
+    state.wifiOn = snap.wifiOn
+  end
+  if type(snap.wifiSsid) == "string" then
+    state.wifiSsid = snap.wifiSsid
+  end
+  if type(snap.ethOn) == "boolean" then
+    state.ethOn = snap.ethOn
+  end
+  if type(snap.ethName) == "string" then
+    state.ethName = snap.ethName
+  end
+  if type(snap.btOn) == "boolean" then
+    state.btOn = snap.btOn
+  end
+  if type(snap.dndOn) == "boolean" then
+    state.dndOn = snap.dndOn
+  end
+  if type(snap.battery) == "table" then
+    state.battery = snap.battery
+  end
   renderWidget()
 end)
 

@@ -10,6 +10,8 @@ local System = require("./lib/system.luau")
 local state = {
   wifiOn = true,
   wifiSsid = "",
+  ethOn = false,
+  ethName = "",
   btOn = false,
   btDevice = "",
   dndOn = false,
@@ -42,6 +44,12 @@ local function hydrateFromSharedSnapshot()
   if type(snap.wifiSsid) == "string" then
     state.wifiSsid = snap.wifiSsid
   end
+  if type(snap.ethOn) == "boolean" then
+    state.ethOn = snap.ethOn
+  end
+  if type(snap.ethName) == "string" then
+    state.ethName = snap.ethName
+  end
   if type(snap.btOn) == "boolean" then
     state.btOn = snap.btOn
   end
@@ -51,6 +59,18 @@ local function hydrateFromSharedSnapshot()
   if type(snap.battery) == "table" then
     state.battery = snap.battery
   end
+end
+
+local function publishSnapshot()
+  noctalia.state.set("chromeos_sys_snapshot", {
+    wifiOn = state.wifiOn,
+    wifiSsid = state.wifiSsid,
+    ethOn = state.ethOn,
+    ethName = state.ethName,
+    btOn = state.btOn,
+    dndOn = state.dndOn,
+    battery = state.battery,
+  })
 end
 
 local function refreshThemeCache()
@@ -65,7 +85,7 @@ local _refreshSeq = 0
 local function refreshAll()
   _refreshSeq += 1
   local seq = _refreshSeq
-  local pending = 6
+  local pending = 7
   local dirty = false
 
   local nl = System.getNightLight()
@@ -92,6 +112,13 @@ local function refreshAll()
     local changed = (state.wifiOn ~= on) or (state.wifiSsid ~= nextSsid)
     state.wifiOn = on
     state.wifiSsid = nextSsid
+    settle(changed)
+  end)
+  System.getEthernet(function(on, name)
+    local nextName = name or ""
+    local changed = (state.ethOn ~= on) or (state.ethName ~= nextName)
+    state.ethOn = on
+    state.ethName = nextName
     settle(changed)
   end)
   System.getBluetooth(function(on, dev)
@@ -507,26 +534,41 @@ render = function()
   local tokens = cachedTokens
   local bubbleRadius = (type(themeCfg.geometry) == "table" and tonumber(themeCfg.geometry.bubbleRadius)) or 24
 
-  local wifiSub = state.wifiOn
-    and (state.wifiSsid ~= "" and state.wifiSsid or noctalia.tr("qs.connected"))
-    or noctalia.tr("qs.off")
+  local netActive = state.ethOn or state.wifiOn
+  local netTitle = noctalia.tr("qs.wifi")
+  local netSub = noctalia.tr("qs.off")
+  local netGlyph = "wifi-off"
+  if state.ethOn and state.wifiOn then
+    netTitle = noctalia.tr("qs.network")
+    netSub = noctalia.tr("qs.ethernet") .. " + Wi-Fi"
+    netGlyph = "network"
+  elseif state.ethOn then
+    netTitle = noctalia.tr("qs.network")
+    netSub = state.ethName ~= "" and state.ethName or noctalia.tr("qs.ethernet")
+    netGlyph = "network"
+  elseif state.wifiOn then
+    netTitle = noctalia.tr("qs.wifi")
+    netSub = state.wifiSsid ~= "" and state.wifiSsid or noctalia.tr("qs.connected")
+    netGlyph = "wifi"
+  end
   local btSub = state.btOn
     and (state.btDevice ~= "" and state.btDevice or noctalia.tr("qs.on"))
     or noctalia.tr("qs.off")
 
   local sections = {}
 
-  -- Row 1: Primary FeatureTiles (Wi-Fi + Bluetooth)
+  -- Row 1: Primary FeatureTiles (Network [Wi-Fi + LAN] + Bluetooth)
   table.insert(sections, ui.row({ key = "tile-row-1", gap = 8 }, {
     primaryTile(tokens, themeCfg, {
       key = "tile-wifi",
-      glyph = state.wifiOn and "wifi" or "wifi-off",
-      title = noctalia.tr("qs.wifi"),
-      subtitle = wifiSub,
-      active = state.wifiOn,
+      glyph = netGlyph,
+      title = netTitle,
+      subtitle = netSub,
+      active = netActive,
       onToggle = function()
         state.wifiOn = not state.wifiOn
         System.toggleWifi()
+        publishSnapshot()
         render()
       end,
       onDrillIn = function()
@@ -543,6 +585,7 @@ render = function()
       onToggle = function()
         state.btOn = not state.btOn
         System.toggleBluetooth()
+        publishSnapshot()
         render()
       end,
       onDrillIn = function()
@@ -563,6 +606,7 @@ render = function()
       onToggle = function()
         state.dndOn = not state.dndOn
         System.toggleDnd()
+        publishSnapshot()
         render()
       end,
       onDrillIn = function()
