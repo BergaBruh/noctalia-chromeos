@@ -107,8 +107,18 @@ local _lastVolSendMs = 0
 local _lastVolSent = -1
 local _hasWpctl = noctalia.commandExists("wpctl")
 local _hasBrightnessctl = noctalia.commandExists("brightnessctl")
+local _hasDdcutil = noctalia.commandExists("ddcutil")
+local _hasPython3 = noctalia.commandExists("python3")
 local _lastBriSendMs = 0
 local _lastBriSent = -1
+local _ddcDisplaysCache = nil
+local _ddcCacheSig = nil
+local _ddcSyncedOnce = false
+local _ddcDetectWaiters = nil
+local _ddcQueue = {}
+local _ddcBusy = false
+local _ddcPendingWrites = {}
+local _ddcWriteQueued = {}
 
 function M.getVolume(cb)
   if not _hasWpctl then
@@ -159,6 +169,11 @@ end
 -- ── Brightness (brightnessctl + noctalia msg, with >= 60ms slider throttle) ─
 
 local function readSysfsBrightness(cb)
+  local devices = noctalia.listDir("/sys/class/backlight")
+  if type(devices) ~= "table" or #devices == 0 then
+    cb(80, false)
+    return
+  end
   noctalia.runAsync({
     "sh",
     "-c",
@@ -183,17 +198,385 @@ function M.getBrightness(cb)
     return
   end
   noctalia.runAsync({ "brightnessctl", "-m" }, function(res)
-    if res == nil or res.exitCode ~= 0 then
-      readSysfsBrightness(cb)
+    if res ~= nil and res.exitCode == 0 then
+      local pctStr = (res.stdout or ""):match(",(%d+)%%,")
+      local pct = tonumber(pctStr)
+      if pct ~= nil then
+        cb(math.max(0, math.min(100, pct)), true)
+        return
+      end
+    end
+    readSysfsBrightness(cb)
+  end)
+end
+
+local DDC_RAW_GET_PY = [[
+import fcntl, os, sys, time
+bus = int(sys.argv[1])
+fd = os.open(f"/dev/i2c-{bus}", os.O_RDWR)
+try:
+    fcntl.ioctl(fd, 0x0703, 0x37)
+    p = bytes([0x51, 0x82, 0x01, 0x10])
+    c = 0x6E
+    for b in p:
+        c ^= b
+    os.write(fd, p + bytes([c]))
+    time.sleep(0.04)
+    r = os.read(fd, 12)
+finally:
+    os.close(fd)
+if len(r) >= 10 and r[2] == 0x02 and r[3] == 0x00 and r[4] == 0x10:
+    print(f"{(r[8] << 8) | r[9]} {(r[6] << 8) | r[7]}")
+else:
+    sys.exit(1)
+]]
+
+local DDC_RAW_SET_PY = [[
+import fcntl, os, sys
+bus, val = int(sys.argv[1]), int(sys.argv[2])
+fd = os.open(f"/dev/i2c-{bus}", os.O_RDWR)
+try:
+    fcntl.ioctl(fd, 0x0703, 0x37)
+    p = bytes([0x51, 0x84, 0x03, 0x10, (val >> 8) & 0xFF, val & 0xFF])
+    c = 0x6E
+    for b in p:
+        c ^= b
+    os.write(fd, p + bytes([c]))
+finally:
+    os.close(fd)
+]]
+
+local function drmConnectorSignature()
+  local entries = noctalia.listDir("/sys/class/drm")
+  if type(entries) ~= "table" then
+    return ""
+  end
+  local connected = {}
+  for _, name in ipairs(entries) do
+    if name:match("^card%d+%-") then
+      local st = trim(noctalia.readFile("/sys/class/drm/" .. name .. "/status") or "")
+      if st == "connected" then
+        table.insert(connected, name)
+      end
+    end
+  end
+  table.sort(connected)
+  return table.concat(connected, ",")
+end
+
+local function ddcCachePath()
+  local dir = noctalia.pluginDataDir()
+  if type(dir) ~= "string" or dir == "" then
+    return nil
+  end
+  return dir .. "/ddc-displays.json"
+end
+
+local function saveDdcCache(sig, displays)
+  local path = ddcCachePath()
+  if path == nil then
+    return
+  end
+  local clean = {}
+  for _, d in ipairs(displays) do
+    table.insert(clean, {
+      id = tostring(d.id),
+      bus = d.bus ~= nil and tostring(d.bus) or nil,
+      name = tostring(d.name or ("Monitor " .. tostring(d.id))),
+      percent = math.floor(math.max(0, math.min(100, tonumber(d.percent) or 80)) + 0.5),
+      maxVal = math.max(1, tonumber(d.maxVal) or 100),
+      kind = "ddc",
+    })
+  end
+  local encoded = noctalia.json.encode({ sig = sig, displays = clean }, false)
+  if encoded ~= nil then
+    noctalia.writeFile(path, encoded .. "\n")
+  end
+end
+
+local function loadDdcCache(sig)
+  local path = ddcCachePath()
+  if path == nil then
+    return nil
+  end
+  local raw = noctalia.readFile(path)
+  if type(raw) ~= "string" or raw == "" then
+    return nil
+  end
+  local parsed = noctalia.json.decode(raw)
+  if type(parsed) ~= "table" or parsed.sig ~= sig or type(parsed.displays) ~= "table" then
+    return nil
+  end
+  local out = {}
+  for _, d in ipairs(parsed.displays) do
+    if type(d) ~= "table" or type(d.bus) ~= "string" or not d.bus:match("^%d+$") then
+      return nil
+    end
+    table.insert(out, {
+      id = tostring(d.id or d.bus),
+      bus = d.bus,
+      name = tostring(d.name or ("Monitor " .. tostring(d.id or d.bus))),
+      percent = math.floor(math.max(0, math.min(100, tonumber(d.percent) or 80)) + 0.5),
+      maxVal = math.max(1, tonumber(d.maxVal) or 100),
+      kind = "ddc",
+    })
+  end
+  return out
+end
+
+local function cloneDisplays(list)
+  local out = {}
+  for _, d in ipairs(list) do
+    table.insert(out, {
+      id = d.id,
+      bus = d.bus,
+      name = d.name,
+      percent = d.percent,
+      maxVal = d.maxVal,
+      kind = d.kind,
+    })
+  end
+  return out
+end
+
+local function runNextDdc()
+  if _ddcBusy then
+    return
+  end
+  local job = table.remove(_ddcQueue, 1)
+  if job == nil then
+    return
+  end
+  _ddcBusy = true
+  job(function()
+    _ddcBusy = false
+    runNextDdc()
+  end)
+end
+
+local function enqueueDdc(job)
+  table.insert(_ddcQueue, job)
+  runNextDdc()
+end
+
+local function parseDdcDisplays(stdout)
+  local displays = {}
+  local current = nil
+  for line in (stdout or ""):gmatch("[^\r\n]+") do
+    local num = line:match("^Display%s+(%d+)")
+    if num ~= nil then
+      if current ~= nil then
+        table.insert(displays, current)
+      end
+      current = { id = num, bus = nil, name = "Monitor " .. num, percent = 80, maxVal = 100, kind = "ddc" }
+    elseif current ~= nil then
+      local bus = line:match("I2C bus:%s*/dev/i2c%-(%d+)")
+      if bus ~= nil then
+        current.bus = bus
+      end
+      local model = line:match("^%s*Monitor:%s*[^:]+:([^:]+):")
+      if model ~= nil and trim(model) ~= "" then
+        current.name = trim(model)
+      end
+    end
+  end
+  if current ~= nil then
+    table.insert(displays, current)
+  end
+  return displays
+end
+
+local function ddcReadBrightness(disp, done)
+  local function fallbackDdcutil()
+    if not _hasDdcutil then
+      done()
       return
     end
-    local pctStr = (res.stdout or ""):match(",(%d+)%%,")
-    local pct = tonumber(pctStr)
-    if pct ~= nil then
-      cb(math.max(0, math.min(100, pct)), true)
+    local argv
+    if disp.bus ~= nil then
+      argv = { "ddcutil", "--bus", disp.bus, "--skip-ddc-checks", "--sleep-multiplier", "0.1", "getvcp", "10", "--brief" }
     else
-      readSysfsBrightness(cb)
+      argv = { "ddcutil", "--display", disp.id, "getvcp", "10", "--brief" }
     end
+    noctalia.runAsync(argv, function(r2)
+      if r2 ~= nil and r2.exitCode == 0 then
+        local cur, maxVal = (r2.stdout or ""):match("VCP%s+10%s+C%s+(%d+)%s+(%d+)")
+        local c = tonumber(cur)
+        local m = tonumber(maxVal)
+        if c ~= nil and m ~= nil and m > 0 then
+          disp.maxVal = m
+          disp.percent = math.floor(math.max(0, math.min(100, (c * 100) / m)) + 0.5)
+        end
+      end
+      done()
+    end)
+  end
+
+  if _hasPython3 and disp.bus ~= nil then
+    noctalia.runAsync({ "python3", "-c", DDC_RAW_GET_PY, disp.bus }, function(res)
+      if res ~= nil and res.exitCode == 0 then
+        local cur, maxVal = (res.stdout or ""):match("(%d+)%s+(%d+)")
+        local c = tonumber(cur)
+        local m = tonumber(maxVal)
+        if c ~= nil and m ~= nil and m > 0 then
+          disp.maxVal = m
+          disp.percent = math.floor(math.max(0, math.min(100, (c * 100) / m)) + 0.5)
+          done()
+          return
+        end
+      end
+      fallbackDdcutil()
+    end)
+  else
+    fallbackDdcutil()
+  end
+end
+
+local function ddcWriteBrightness(disp, clampedPct, done)
+  local maxVal = math.max(1, tonumber(disp.maxVal) or 100)
+  local rawVal = math.floor(math.max(0, math.min(maxVal, (clampedPct * maxVal) / 100)) + 0.5)
+
+  local function fallbackDdcutil()
+    if not _hasDdcutil then
+      done()
+      return
+    end
+    local argv
+    if disp.bus ~= nil then
+      argv = { "ddcutil", "--bus", disp.bus, "--noverify", "--skip-ddc-checks", "--sleep-multiplier", "0.1", "setvcp", "10", tostring(rawVal) }
+    else
+      argv = { "ddcutil", "--display", disp.id, "setvcp", "10", tostring(rawVal), "--noverify" }
+    end
+    noctalia.runAsync(argv, function()
+      done()
+    end)
+  end
+
+  if _hasPython3 and disp.bus ~= nil then
+    noctalia.runAsync({ "python3", "-c", DDC_RAW_SET_PY, disp.bus, tostring(rawVal) }, function(res)
+      if res ~= nil and res.exitCode == 0 then
+        done()
+      else
+        fallbackDdcutil()
+      end
+    end)
+  else
+    fallbackDdcutil()
+  end
+end
+
+local function syncDisplaysSequentially(displays, sig, onComplete)
+  local idx = 0
+  local function nextOne()
+    idx += 1
+    local disp = displays[idx]
+    if disp == nil then
+      _ddcDisplaysCache = displays
+      _ddcCacheSig = sig
+      _ddcSyncedOnce = true
+      saveDdcCache(sig, displays)
+      onComplete(displays)
+      return
+    end
+    enqueueDdc(function(release)
+      ddcReadBrightness(disp, function()
+        release()
+        nextOne()
+      end)
+    end)
+  end
+  nextOne()
+end
+
+function M.getCachedBrightnessDisplays()
+  local sig = drmConnectorSignature()
+  if _ddcDisplaysCache ~= nil and _ddcCacheSig == sig then
+    return cloneDisplays(_ddcDisplaysCache)
+  end
+  local saved = loadDdcCache(sig)
+  if saved ~= nil then
+    _ddcDisplaysCache = saved
+    _ddcCacheSig = sig
+    return cloneDisplays(saved)
+  end
+  return nil
+end
+
+local function readDdcDisplays(cb)
+  if not _hasDdcutil and not _hasPython3 then
+    cb({})
+    return
+  end
+  local sig = drmConnectorSignature()
+
+  -- Fast path: already synced in this session for the current monitor set -> ZERO I2C calls
+  if _ddcDisplaysCache ~= nil and _ddcCacheSig == sig and _ddcSyncedOnce then
+    cb(cloneDisplays(_ddcDisplaysCache))
+    return
+  end
+
+  -- Coalesce concurrent callers while an initial detect/sync is already in flight
+  if _ddcDetectWaiters ~= nil then
+    table.insert(_ddcDetectWaiters, cb)
+    return
+  end
+  _ddcDetectWaiters = { cb }
+
+  local function finish(list)
+    local waiters = _ddcDetectWaiters
+    _ddcDetectWaiters = nil
+    for _, w in ipairs(waiters) do
+      w(cloneDisplays(list))
+    end
+  end
+
+  -- Disk cache hit: skip ddcutil detect completely (never probes disconnected NVIDIA I2C buses)
+  local saved = (_ddcDisplaysCache ~= nil and _ddcCacheSig == sig) and _ddcDisplaysCache or loadDdcCache(sig)
+  if saved ~= nil then
+    if #saved == 0 then
+      _ddcDisplaysCache = {}
+      _ddcCacheSig = sig
+      _ddcSyncedOnce = true
+      finish({})
+      return
+    end
+    syncDisplaysSequentially(saved, sig, finish)
+    return
+  end
+
+  -- Cold miss (first ever run or monitor plugged/unplugged): run ddcutil detect once
+  if not _hasDdcutil then
+    finish({})
+    return
+  end
+  enqueueDdc(function(release)
+    noctalia.runAsync({ "ddcutil", "detect", "--brief" }, function(res)
+      release()
+      if res == nil or res.exitCode ~= 0 then
+        finish(_ddcDisplaysCache or {})
+        return
+      end
+      local displays = parseDdcDisplays(res.stdout)
+      if #displays == 0 then
+        _ddcDisplaysCache = {}
+        _ddcCacheSig = sig
+        _ddcSyncedOnce = true
+        saveDdcCache(sig, {})
+        finish({})
+        return
+      end
+      syncDisplaysSequentially(displays, sig, finish)
+    end)
+  end)
+end
+
+function M.getBrightnessDisplays(cb)
+  M.getBrightness(function(pct, available)
+    if available then
+      cb({ { id = "backlight", name = "Display", percent = pct, kind = "backlight" } })
+      return
+    end
+    readDdcDisplays(cb)
   end)
 end
 
@@ -218,6 +601,54 @@ function M.setBrightness(percent, force)
     end
   end
   dispatchBrightness(clamped)
+end
+
+local function scheduleDdcWrite(key)
+  if _ddcWriteQueued[key] then
+    return
+  end
+  _ddcWriteQueued[key] = true
+  enqueueDdc(function(release)
+    _ddcWriteQueued[key] = nil
+    local req = _ddcPendingWrites[key]
+    _ddcPendingWrites[key] = nil
+    if req == nil then
+      release()
+      return
+    end
+    ddcWriteBrightness(req.display, req.percent, function()
+      release()
+      if _ddcPendingWrites[key] ~= nil then
+        scheduleDdcWrite(key)
+      end
+    end)
+  end)
+end
+
+function M.setDisplayBrightness(display, percent, force)
+  if display == nil or display.kind ~= "ddc" then
+    M.setBrightness(percent, force)
+    return
+  end
+  local clamped = math.floor(math.max(0, math.min(100, tonumber(percent) or 50)) + 0.5)
+  local key = tostring(display.bus or display.id)
+  if _ddcDisplaysCache ~= nil then
+    for _, disp in ipairs(_ddcDisplaysCache) do
+      if tostring(disp.bus or disp.id) == key then
+        disp.percent = clamped
+        break
+      end
+    end
+    if _ddcCacheSig ~= nil then
+      saveDdcCache(_ddcCacheSig, _ddcDisplaysCache)
+    end
+  end
+  -- Never hammer I2C while the user is actively dragging; commit on release (force == true)
+  if not force then
+    return
+  end
+  _ddcPendingWrites[key] = { display = display, percent = clamped }
+  scheduleDdcWrite(key)
 end
 
 -- ── Wi-Fi (nmcli + noctalia msg) ─────────────────────────────────────────────

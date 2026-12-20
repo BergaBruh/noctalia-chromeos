@@ -21,6 +21,7 @@ local state = {
   muted = false,
   brightness = 80,
   hasBrightness = true,
+  brightnessDisplays = {},
   battery = nil,
   isOpen = false,
   lastMediaSig = "",
@@ -139,10 +140,24 @@ local function refreshAll()
     state.muted = muted
     settle(changed)
   end)
-  System.getBrightness(function(bri, available)
-    local changed = (state.brightness ~= bri) or (state.hasBrightness ~= available)
-    state.brightness = bri
+  System.getBrightnessDisplays(function(displays)
+    local list = type(displays) == "table" and displays or {}
+    local available = #list > 0
+    local changed = (state.hasBrightness ~= available) or (#state.brightnessDisplays ~= #list)
+    if not changed and available then
+      for i, disp in ipairs(list) do
+        local prev = state.brightnessDisplays[i]
+        if prev == nil or prev.id ~= disp.id or prev.percent ~= disp.percent or prev.name ~= disp.name then
+          changed = true
+          break
+        end
+      end
+    end
+    state.brightnessDisplays = list
     state.hasBrightness = available
+    if available then
+      state.brightness = list[1].percent
+    end
     settle(changed)
   end)
   System.getBattery(function(bat)
@@ -722,46 +737,73 @@ render = function()
     }),
   }
 
-  table.insert(sliderGroup, sliderRow(tokens, themeCfg, {
-    key = "slider-brightness",
-    glyph = "brightness-up",
-    value = state.brightness,
-    muted = false,
-    enabled = state.hasBrightness,
-    min = 5,
-    max = 100,
-    tooltip = noctalia.tr("qs.brightness"),
-    onIconClick = function()
-      panel.close()
-      System.openControlCenterTab("monitor")
-    end,
-    onChange = function(valStr)
-      if not state.hasBrightness then
-        return
-      end
-      local n = tonumber(valStr)
-      if n ~= nil then
-        local rounded = math.floor(n + 0.5)
-        if rounded ~= state.brightness then
-          state.brightness = rounded
-          System.setBrightness(rounded, false)
-          render()
-        end
-      end
-    end,
-    onDragEnd = function(valStr)
-      if not state.hasBrightness then
-        return
-      end
-      local n = tonumber(valStr)
-      if n ~= nil then
-        local rounded = math.floor(n + 0.5)
-        state.brightness = rounded
-        System.setBrightness(rounded, true)
-        render()
-      end
-    end,
-  }))
+  if #state.brightnessDisplays > 0 then
+    for i, disp in ipairs(state.brightnessDisplays) do
+      local dispLabel = (#state.brightnessDisplays > 1) and (disp.name or ("Monitor " .. tostring(i))) or noctalia.tr("qs.brightness")
+      table.insert(sliderGroup, sliderRow(tokens, themeCfg, {
+        key = "slider-brightness-" .. tostring(disp.id or i),
+        glyph = "brightness-up",
+        value = disp.percent,
+        muted = false,
+        enabled = true,
+        min = 0,
+        max = 100,
+        tooltip = dispLabel,
+        onIconClick = function()
+          panel.close()
+          System.openControlCenterTab("monitor")
+        end,
+        onChange = function(valStr)
+          local n = tonumber(valStr)
+          if n ~= nil then
+            local rounded = math.floor(n + 0.5)
+            if rounded ~= disp.percent then
+              disp.percent = rounded
+              if i == 1 then
+                state.brightness = rounded
+              end
+              if disp.kind == "ddc" then
+                disp._dirty = true
+              else
+                System.setDisplayBrightness(disp, rounded, false)
+              end
+              render()
+            end
+          end
+        end,
+        onDragEnd = function(valStr)
+          local n = tonumber(valStr)
+          if n ~= nil then
+            local rounded = math.floor(n + 0.5)
+            disp.percent = rounded
+            disp._dirty = false
+            if i == 1 then
+              state.brightness = rounded
+            end
+            System.setDisplayBrightness(disp, rounded, true)
+            render()
+          end
+        end,
+      }))
+    end
+  else
+    table.insert(sliderGroup, sliderRow(tokens, themeCfg, {
+      key = "slider-brightness",
+      glyph = "brightness-up",
+      value = state.brightness,
+      muted = false,
+      enabled = false,
+      min = 5,
+      max = 100,
+      tooltip = noctalia.tr("qs.brightness"),
+      onIconClick = function()
+        panel.close()
+        System.openControlCenterTab("monitor")
+      end,
+      onChange = function() end,
+      onDragEnd = function() end,
+    }))
+  end
 
   table.insert(sections, ui.column({ key = "sliders", gap = 8 }, sliderGroup))
 
@@ -852,6 +894,12 @@ function onOpen()
   state.isOpen = true
   noctalia.state.set("chromeos_qs_open", true)
   hydrateFromSharedSnapshot()
+  local cachedDisplays = System.getCachedBrightnessDisplays()
+  if cachedDisplays ~= nil and #cachedDisplays > 0 then
+    state.brightnessDisplays = cachedDisplays
+    state.hasBrightness = true
+    state.brightness = cachedDisplays[1].percent
+  end
   refreshThemeCache()
   state.lastMediaSig = mediaSignature()
   panel.setWantsSecondTicks(state.lastMediaSig ~= "")
@@ -860,6 +908,12 @@ function onOpen()
 end
 
 function onClose()
+  for _, disp in ipairs(state.brightnessDisplays) do
+    if disp._dirty then
+      disp._dirty = false
+      System.setDisplayBrightness(disp, disp.percent, true)
+    end
+  end
   state.isOpen = false
   panel.setWantsSecondTicks(false)
   noctalia.state.set("chromeos_qs_open", false)
