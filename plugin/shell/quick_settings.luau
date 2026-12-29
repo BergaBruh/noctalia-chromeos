@@ -17,6 +17,10 @@ local state = {
   dndOn = false,
   nightLightOn = false,
   caffeineOn = false,
+  packetAvailable = System.isPacketInstalled(),
+  packetRunning = false,
+  packetVisible = false,
+  packetDeviceName = "",
   volume = 50,
   muted = false,
   brightness = 80,
@@ -86,7 +90,7 @@ local _refreshSeq = 0
 local function refreshAll()
   _refreshSeq += 1
   local seq = _refreshSeq
-  local pending = 7
+  local pending = 8
   local dirty = false
 
   local nl = System.getNightLight()
@@ -132,6 +136,21 @@ local function refreshAll()
   System.getDnd(function(on)
     local changed = (state.dndOn ~= on)
     state.dndOn = on
+    settle(changed)
+  end)
+  System.getPacketStatus(function(pkt)
+    local avail = pkt ~= nil and pkt.available == true
+    local running = pkt ~= nil and pkt.running == true
+    local visible = pkt ~= nil and pkt.visible == true
+    local devName = (pkt ~= nil and type(pkt.deviceName) == "string") and pkt.deviceName or ""
+    local changed = (state.packetAvailable ~= avail)
+      or (state.packetRunning ~= running)
+      or (state.packetVisible ~= visible)
+      or (state.packetDeviceName ~= devName)
+    state.packetAvailable = avail
+    state.packetRunning = running
+    state.packetVisible = visible
+    state.packetDeviceName = devName
     settle(changed)
   end)
   System.getVolume(function(vol, muted)
@@ -246,6 +265,7 @@ local function primaryTile(tokens, themeCfg, opts)
     align = "center",
     fill = fill,
     radius = tileRadius,
+    tooltip = opts.tooltip,
     onClick = opts.onToggle,
   }, children)
 end
@@ -641,6 +661,57 @@ render = function()
       end,
     }),
   }))
+
+  -- Optional Row: Packet (Quick Share) — shown automatically when Packet is detected
+  if state.packetAvailable then
+    local packetSub
+    if state.packetVisible then
+      if state.packetDeviceName ~= "" then
+        packetSub = noctalia.tr("qs.quick_share_visible") .. " · " .. state.packetDeviceName
+      else
+        packetSub = noctalia.tr("qs.quick_share_visible")
+      end
+    elseif state.packetRunning then
+      packetSub = noctalia.tr("qs.quick_share_hidden")
+    else
+      packetSub = noctalia.tr("qs.off")
+    end
+
+    table.insert(sections, ui.row({ key = "tile-row-packet", gap = 8 }, {
+      primaryTile(tokens, themeCfg, {
+        key = "tile-packet",
+        glyph = "arrows-exchange",
+        title = noctalia.tr("qs.quick_share"),
+        subtitle = packetSub,
+        tooltip = noctalia.tr("qs.quick_share_tooltip"),
+        active = state.packetVisible,
+        onToggle = function()
+          local target = not state.packetVisible
+          state.packetVisible = target
+          if target then
+            state.packetRunning = true
+          end
+          render()
+          System.setPacketVisibility(target, function()
+            System.getPacketStatus(function(pkt)
+              if not state.isOpen or type(pkt) ~= "table" then
+                return
+              end
+              state.packetAvailable = pkt.available == true
+              state.packetRunning = pkt.running == true
+              state.packetVisible = pkt.visible == true
+              state.packetDeviceName = type(pkt.deviceName) == "string" and pkt.deviceName or ""
+              render()
+            end)
+          end)
+        end,
+        onDrillIn = function()
+          panel.close()
+          System.openPacket()
+        end,
+      }),
+    }))
+  end
 
   -- Row 3: 4 Compact FeatureTiles (Theme Mode, Keep Awake, Power Profile, Customize)
   local isDark = noctalia.isDarkMode()

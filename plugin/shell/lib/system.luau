@@ -109,6 +109,12 @@ local _hasWpctl = noctalia.commandExists("wpctl")
 local _hasBrightnessctl = noctalia.commandExists("brightnessctl")
 local _hasDdcutil = noctalia.commandExists("ddcutil")
 local _hasPython3 = noctalia.commandExists("python3")
+local _hasBusctl = noctalia.commandExists("busctl")
+local _hasGdbus = noctalia.commandExists("gdbus")
+local _hasFlatpak = noctalia.commandExists("flatpak")
+local _hasPacketBin = noctalia.commandExists("packet")
+local _packetInstalledCache = nil
+local _packetDbusProbedOnce = false
 local _lastBriSendMs = 0
 local _lastBriSent = -1
 local _ddcDisplaysCache = nil
@@ -774,6 +780,212 @@ function M.toggleThemeMode(cb)
       cb(res)
     end
   end)
+end
+
+-- ── Packet (Quick Share via io.github.nozwock.Packet D-Bus API) ──────────────
+
+local PACKET_DETECT_PATHS = {
+  "/var/lib/flatpak/exports/share/dbus-1/services/io.github.nozwock.Packet.Api.service",
+  "/var/lib/flatpak/exports/share/applications/io.github.nozwock.Packet.desktop",
+  "~/.local/share/flatpak/exports/share/dbus-1/services/io.github.nozwock.Packet.Api.service",
+  "~/.local/share/flatpak/exports/share/applications/io.github.nozwock.Packet.desktop",
+  "/usr/share/dbus-1/services/io.github.nozwock.Packet.Api.service",
+  "/usr/local/share/dbus-1/services/io.github.nozwock.Packet.Api.service",
+  "~/.local/share/dbus-1/services/io.github.nozwock.Packet.Api.service",
+  "/usr/share/applications/io.github.nozwock.Packet.desktop",
+  "/usr/local/share/applications/io.github.nozwock.Packet.desktop",
+  "~/.local/share/applications/io.github.nozwock.Packet.desktop",
+}
+
+function M.isPacketInstalled(forceRecheck)
+  if _packetInstalledCache ~= nil and not forceRecheck then
+    return _packetInstalledCache
+  end
+  if _hasPacketBin then
+    _packetInstalledCache = true
+    return true
+  end
+  for _, rawPath in ipairs(PACKET_DETECT_PATHS) do
+    local path = noctalia.expandPath(rawPath)
+    if noctalia.fileExists(path) then
+      _packetInstalledCache = true
+      return true
+    end
+  end
+  _packetInstalledCache = false
+  return false
+end
+
+function M.getPacketStatus(cb)
+  local installed = M.isPacketInstalled()
+  if not installed and _packetDbusProbedOnce then
+    cb({ available = false, running = false, visible = false, deviceName = "" })
+    return
+  end
+
+  if _hasBusctl then
+    _packetDbusProbedOnce = true
+    noctalia.runAsync({
+      "busctl",
+      "--user",
+      "--auto-start=no",
+      "--json=short",
+      "call",
+      "io.github.nozwock.Packet.Api",
+      "/io/github/nozwock/Packet",
+      "org.freedesktop.DBus.Properties",
+      "GetAll",
+      "s",
+      "io.github.nozwock.Packet1",
+    }, function(res)
+      if res ~= nil and res.exitCode == 0 then
+        local parsed = noctalia.json.decode(res.stdout or "")
+        local props = type(parsed) == "table" and type(parsed.data) == "table" and parsed.data[1] or nil
+        if type(props) == "table" then
+          local visible = type(props.DeviceVisibility) == "table" and props.DeviceVisibility.data == true
+          local deviceName = (type(props.DeviceName) == "table" and type(props.DeviceName.data) == "string")
+            and trim(props.DeviceName.data)
+            or ""
+          _packetInstalledCache = true
+          cb({
+            available = true,
+            running = true,
+            visible = visible,
+            deviceName = deviceName,
+          })
+          return
+        end
+      end
+      cb({
+        available = installed,
+        running = false,
+        visible = false,
+        deviceName = "",
+      })
+    end)
+    return
+  end
+
+  if _hasGdbus then
+    _packetDbusProbedOnce = true
+    noctalia.runAsync({
+      "gdbus",
+      "call",
+      "--session",
+      "--dest",
+      "org.freedesktop.DBus",
+      "--object-path",
+      "/org/freedesktop/DBus",
+      "--method",
+      "org.freedesktop.DBus.NameHasOwner",
+      "io.github.nozwock.Packet.Api",
+    }, function(ownerRes)
+      local hasOwner = ownerRes ~= nil
+        and ownerRes.exitCode == 0
+        and (ownerRes.stdout or ""):find("true", 1, true) ~= nil
+      if not hasOwner then
+        cb({ available = installed, running = false, visible = false, deviceName = "" })
+        return
+      end
+      noctalia.runAsync({
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        "io.github.nozwock.Packet.Api",
+        "--object-path",
+        "/io/github/nozwock/Packet",
+        "--method",
+        "org.freedesktop.DBus.Properties.Get",
+        "io.github.nozwock.Packet1",
+        "DeviceVisibility",
+      }, function(visRes)
+        local visible = visRes ~= nil
+          and visRes.exitCode == 0
+          and (visRes.stdout or ""):find("true", 1, true) ~= nil
+        _packetInstalledCache = true
+        cb({ available = true, running = true, visible = visible, deviceName = "" })
+      end)
+    end)
+    return
+  end
+
+  cb({ available = installed, running = false, visible = false, deviceName = "" })
+end
+
+function M.setPacketVisibility(visible, cb)
+  local boolStr = visible and "true" or "false"
+  if _hasBusctl then
+    noctalia.runAsync({
+      "busctl",
+      "--user",
+      "set-property",
+      "io.github.nozwock.Packet.Api",
+      "/io/github/nozwock/Packet",
+      "io.github.nozwock.Packet1",
+      "DeviceVisibility",
+      "b",
+      boolStr,
+    }, function(res)
+      if cb ~= nil then
+        cb(res ~= nil and res.exitCode == 0)
+      end
+    end)
+  elseif _hasGdbus then
+    noctalia.runAsync({
+      "gdbus",
+      "call",
+      "--session",
+      "--dest",
+      "io.github.nozwock.Packet.Api",
+      "--object-path",
+      "/io/github/nozwock/Packet",
+      "--method",
+      "org.freedesktop.DBus.Properties.Set",
+      "io.github.nozwock.Packet1",
+      "DeviceVisibility",
+      "<" .. boolStr .. ">",
+    }, function(res)
+      if cb ~= nil then
+        cb(res ~= nil and res.exitCode == 0)
+      end
+    end)
+  elseif cb ~= nil then
+    cb(false)
+  end
+end
+
+function M.openPacket()
+  if _hasBusctl then
+    noctalia.runAsync({
+      "busctl",
+      "--user",
+      "call",
+      "io.github.nozwock.Packet",
+      "/io/github/nozwock/Packet",
+      "org.freedesktop.Application",
+      "Activate",
+      "a{sv}",
+      "0",
+    })
+  elseif _hasGdbus then
+    noctalia.runAsync({
+      "gdbus",
+      "call",
+      "--session",
+      "--dest",
+      "io.github.nozwock.Packet",
+      "--object-path",
+      "/io/github/nozwock/Packet",
+      "--method",
+      "org.freedesktop.Application.Activate",
+      "{}",
+    })
+  elseif _hasPacketBin then
+    noctalia.runAsync({ "packet" })
+  elseif _hasFlatpak then
+    noctalia.runAsync({ "flatpak", "run", "io.github.nozwock.Packet" })
+  end
 end
 
 -- ── Battery (async sysfs read, zero subprocess overhead) ─────────────────────
