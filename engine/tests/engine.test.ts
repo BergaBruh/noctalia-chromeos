@@ -249,6 +249,28 @@ test("Palette Format 2 strictly uses 6-digit #RRGGBB across all 15 roles & termi
   checkObj(palette.light as unknown as Record<string, unknown>, "light");
 });
 
+test("Terminal ANSI colors meet WCAG AA (>= 4.5:1) contrast in both light and dark modes across all presets", () => {
+  for (const preset of listPresets(PRESETS_DIR)) {
+    const { palette } = compileTheme(loadPreset(preset.id));
+    for (const mode of ["light", "dark"] as const) {
+      const term = palette[mode].terminal;
+      assert.ok(
+        contrastRatio(term.foreground, term.background) >= 4.5,
+        `${preset.id} ${mode} terminal foreground/background contrast too low`,
+      );
+      for (const group of ["normal", "bright"] as const) {
+        for (const [name, hex] of Object.entries(term[group])) {
+          const ratio = contrastRatio(hex, term.background);
+          assert.ok(
+            ratio >= 4.5,
+            `${preset.id} ${mode} terminal.${group}.${name} (${hex}) on ${term.background} has contrast ${ratio.toFixed(2)}:1 (< 4.5:1)`,
+          );
+        }
+      }
+    }
+  }
+});
+
 test("Schema validator rejects invalid configs cleanly", () => {
   const valid = loadPreset("authentic-dark");
   assert.equal(validateThemeConfig(valid).valid, true);
