@@ -135,7 +135,7 @@ capsule_thickness    = 0.68
 capsule_border_width = 0.0
 start                = ["launcher"]
 center               = ["taskbar"]
-# Mounts the `chromeos/shell:shelf-status` Luau widget directly (capsule = false)
+# Mounts the `bergabruh/chromeos-shell:shelf-status` Luau widget directly (capsule = false)
 # so the Status Area renders the native ChromeOS unread badge + Date pill +
 # Status pill with zero nested bar capsules.
 end                  = ["chromeos_status"]
@@ -144,10 +144,10 @@ end                  = ["chromeos_status"]
 # Shelf Widgets (32-36px full-color app icons + ChromeOS HomeButton & Status)
 # -----------------------------------------------------------------------------
 [widget.chromeos_status]
-type    = "chromeos/shell:shelf-status"
+type    = "bergabruh/chromeos-shell:shelf-status"
 capsule = false
 
-[plugin_settings."chromeos/shell"]
+[plugin_settings."bergabruh/chromeos-shell"]
 show_date_pill   = {{SHOW_DATE_PILL}}
 highlight_border = {{HIGHLIGHT_BORDER_ENABLED}}
 [widget.launcher]
@@ -174,7 +174,7 @@ format = "{:%a, %b %d}"
 
 [widget.date.actions]
 left  = "panel-toggle control-center calendar"
-right = "panel-toggle chromeos/shell:customizer"
+right = "panel-toggle bergabruh/chromeos-shell:customizer"
 
 [widget.clock]
 type   = "clock"
@@ -182,27 +182,27 @@ format = "{:%H:%M}"
 anchor = false
 
 [widget.clock.actions]
-left  = "panel-toggle chromeos/shell:quick-settings"
-right = "panel-toggle chromeos/shell:customizer"
+left  = "panel-toggle bergabruh/chromeos-shell:quick-settings"
+right = "panel-toggle bergabruh/chromeos-shell:customizer"
 
 [widget.network]
 type       = "network"
 show_label = false
 
 [widget.network.actions]
-left = "panel-toggle chromeos/shell:quick-settings"
+left = "panel-toggle bergabruh/chromeos-shell:quick-settings"
 
 [widget.volume]
 type = "volume"
 
 [widget.volume.actions]
-left = "panel-toggle chromeos/shell:quick-settings"
+left = "panel-toggle bergabruh/chromeos-shell:quick-settings"
 
 [widget.battery]
 type = "battery"
 
 [widget.battery.actions]
-left = "panel-toggle chromeos/shell:quick-settings"
+left = "panel-toggle bergabruh/chromeos-shell:quick-settings"
 
 # -----------------------------------------------------------------------------
 # ChromeOS Floating Notification Toasts (bottom-right, 384px, borderless glass)

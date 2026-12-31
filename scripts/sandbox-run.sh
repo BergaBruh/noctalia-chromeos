@@ -13,7 +13,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ENGINE_CLI="$REPO_ROOT/engine/src/cli.ts"
-PLUGIN_SHELL_DIR="$REPO_ROOT/plugin/shell"
+PLUGIN_SHELL_DIR="$REPO_ROOT/chromeos-shell"
 STUDIO_DIR="$REPO_ROOT/studio"
 STUDIO_BIN_NAME="noctalia-chromeos-studio"
 
@@ -142,9 +142,9 @@ node "$ENGINE_CLI" apply "$PRESET_FILE" \
   --no-reload
 
 # 2. Link Luau plugin into isolated NOCTALIA_DATA_HOME and enable it in sandbox
-log "Step 2/4: Linking plugin/shell into sandbox..."
+log "Step 2/4: Linking chromeos-shell/ into sandbox..."
 ln -sfn "$PLUGIN_SHELL_DIR" "$NOCTALIA_DATA_DIR/plugins/chromeos-shell"
-printf '[plugins]\nenabled = ["chromeos/shell"]\n' > "$NOCTALIA_CONFIG_DIR/00-plugins.toml"
+printf '[plugins]\nenabled = ["bergabruh/chromeos-shell"]\n' > "$NOCTALIA_CONFIG_DIR/00-plugins.toml"
 
 # 3. Validate Noctalia config & Luau plugin offline
 log "Step 3/4: Validating Noctalia config & Luau plugin..."

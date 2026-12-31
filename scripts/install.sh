@@ -13,8 +13,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ENGINE_CLI="$REPO_ROOT/engine/src/cli.ts"
-PLUGIN_SRC_DIR="$REPO_ROOT/plugin"
-PLUGIN_SHELL_DIR="$REPO_ROOT/plugin/shell"
+PLUGIN_SRC_DIR="$REPO_ROOT"
+PLUGIN_SHELL_DIR="$REPO_ROOT/chromeos-shell"
 GTK_CSS_SRC="$REPO_ROOT/templates/gtk-qt/chromeos-overrides.css"
 
 DRY_RUN=false
@@ -52,7 +52,7 @@ BACKUP_DIR=""
 BACKUP_CREATED=false
 
 PLUGIN_SOURCE_NAME="chromeos-dev"
-PLUGIN_ID="chromeos/shell"
+PLUGIN_ID="bergabruh/chromeos-shell"
 PLUGIN_LINK_NAME="chromeos-shell"
 NIRI_INCLUDE_LINE='include "chromeos-blur.kdl"'
 GTK_IMPORT_LINE='@import url("chromeos-overrides.css");'
@@ -397,19 +397,17 @@ do_install() {
     if [[ "$DRY_RUN" == true ]]; then
       log "[dry-run] noctalia msg plugins source add $PLUGIN_SOURCE_NAME path $PLUGIN_SRC_DIR"
       log "[dry-run] noctalia msg plugins enable $PLUGIN_ID"
-      log "[dry-run] noctalia msg config-set plugin_settings.\"chromeos/shell\".repo_path \"$REPO_ROOT\""
       log "[dry-run] noctalia msg config-reload"
     else
       noctalia msg plugins source add "$PLUGIN_SOURCE_NAME" path "$PLUGIN_SRC_DIR" >/dev/null 2>&1 || true
       noctalia msg plugins enable "$PLUGIN_ID" >/dev/null 2>&1 || true
-      noctalia msg config-set 'plugin_settings."chromeos/shell".repo_path' "$REPO_ROOT" >/dev/null 2>&1 || true
       noctalia msg config-reload >/dev/null 2>&1 || true
     fi
   elif [[ "$NO_RELOAD" == false ]]; then
     log "Noctalia is not running; plugin symlink is installed and will load on next start."
   fi
 
-  # 5. Validate generated 90-chromeos.toml offline with Noctalia (with chromeos/shell enabled in temp overlay)
+  # 5. Validate generated 90-chromeos.toml offline with Noctalia (with bergabruh/chromeos-shell enabled in temp overlay)
   if command -v noctalia >/dev/null 2>&1; then
     if [[ "$DRY_RUN" == true ]]; then
       log "[dry-run] noctalia config validate $NOCTALIA_CONFIG_DIR/90-chromeos.toml"
@@ -418,7 +416,7 @@ do_install() {
       local val_tmp
       val_tmp="$(mktemp -d /tmp/noctalia-install-validate.XXXXXX)"
       mkdir -p "$val_tmp/cfg/noctalia" "$val_tmp/state/noctalia" "$val_tmp/data/noctalia/plugins"
-      printf '[plugins]\nenabled = ["chromeos/shell"]\n' > "$val_tmp/cfg/noctalia/00-plugins.toml"
+      printf '[plugins]\nenabled = ["bergabruh/chromeos-shell"]\n' > "$val_tmp/cfg/noctalia/00-plugins.toml"
       cp "$NOCTALIA_CONFIG_DIR/90-chromeos.toml" "$val_tmp/cfg/noctalia/90-chromeos.toml"
       ln -sfn "$PLUGIN_SHELL_DIR" "$val_tmp/data/noctalia/plugins/$PLUGIN_LINK_NAME"
       local val_rc=0

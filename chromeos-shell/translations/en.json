@@ -1,0 +1,103 @@
+{
+  "settings": {
+    "show_date_pill": {
+      "label": "Show Date Pill in Shelf Status",
+      "description": "Display the paired ChromeOS Date pill beside the Status Area pill."
+    },
+    "show_media_card": {
+      "label": "Show Media Card in Quick Settings",
+      "description": "Show the active MPRIS media player card inside Quick Settings when media is playing."
+    },
+    "show_battery_pill": {
+      "label": "Show Battery Pill in Quick Settings Footer",
+      "description": "Show the ChromeOS harmonized battery status pill in the Quick Settings footer."
+    },
+    "highlight_border": {
+      "label": "Dual-Stroke HighlightBorder",
+      "description": "Render ChromeOS 1px outer contrast + 1px inner specular highlight borders around panels."
+    }
+  },
+  "shelf": {
+    "tooltip": {
+      "notifications": "Open Notification Center",
+      "calendar": "Open Calendar",
+      "quick_settings": "Open ChromeOS Quick Settings (Right-click for Customizer)"
+    }
+  },
+  "qs": {
+    "wifi": "Wi-Fi",
+    "network": "Network",
+    "ethernet": "Ethernet",
+    "bluetooth": "Bluetooth",
+    "dnd": "Do Not Disturb",
+    "night_light": "Night Light",
+    "quick_share": "Quick Share",
+    "quick_share_visible": "Visible",
+    "quick_share_hidden": "Hidden",
+    "quick_share_tooltip": "Packet (Quick Share) — click icon to toggle visibility, or tile to open",
+    "theme_mode": "Theme",
+    "caffeine": "Keep Awake",
+    "power_profile": "Power",
+    "customizer": "Customize",
+    "on": "On",
+    "off": "Off",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "dark": "Dark",
+    "light": "Light",
+    "volume": "Volume",
+    "brightness": "Brightness",
+    "charging": "Charging",
+    "power_tooltip": "Session & Power Menu",
+    "lock_tooltip": "Lock Screen",
+    "notifications_tooltip": "Notification Center",
+    "customizer_tooltip": "ChromeOS Theme Customizer",
+    "settings_tooltip": "Noctalia Settings",
+    "media_unknown": "Unknown Track"
+  },
+  "notif": {
+    "title": "Notifications",
+    "clear_all": "Clear all",
+    "dnd_on": "DND On",
+    "dnd_off": "DND",
+    "empty_title": "All caught up",
+    "empty_body": "No recent notifications in history.",
+    "just_now": "now",
+    "count_suffix": "notifications",
+    "dismiss_tooltip": "Dismiss"
+  },
+  "customizer": {
+    "title": "ChromeOS Theme Customizer",
+    "section": {
+      "presets": "Presets",
+      "color": "Color & Monet (HCT)",
+      "material": "Materials & Blur",
+      "geometry": "Geometry & Shelf",
+      "preview": "Live Surface Preview"
+    },
+    "mode": "Mode",
+    "source": "Color Source",
+    "scheme": "Color Scheme",
+    "spec_version": "Color Spec",
+    "seed_color": "Seed Color",
+    "harmonize": "Harmonize Status Colors",
+    "blur_enabled": "System Blur",
+    "blur_sigma": "Blur Sigma",
+    "surface_opacity": "Surface Opacity",
+    "toast_opacity": "Toast Opacity",
+    "highlight_border": "Dual-Stroke HighlightBorder",
+    "highlight_scale": "Inner Highlight Strength",
+    "radius_scale": "Corner Radius Scale",
+    "shelf_density": "Shelf Density",
+    "shelf_position": "Shelf Position",
+    "shelf_floating": "Floating Shelf",
+    "shelf_autohide": "Auto-Hide Shelf",
+    "type_scale": "Typography Scale",
+    "reset": "Reset",
+    "save_draft": "Save",
+    "apply_live": "Apply",
+    "applying": "Applying...",
+    "applied_ok": "Applied ChromeOS theme and reloaded Noctalia.",
+    "draft_saved": "Saved draft to plugin data."
+  }
+}

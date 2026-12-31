@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { ChromeOSThemeConfig, ValidationIssue, ValidationResult } from "./types.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_PLUGIN_SHELL_DIR = path.resolve(__dirname, "..", "..", "plugin", "shell");
+const REPO_PLUGIN_SHELL_DIR = path.resolve(__dirname, "..", "..", "chromeos-shell");
 
 const HEX6_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -363,8 +363,8 @@ export interface NoctaliaValidateOptions {
 /**
  * Runs `noctalia config validate` in an isolated `/tmp` environment without touching
  * `~/.config/noctalia`, `~/.local/state/noctalia`, or `~/.local/share/noctalia`.
- * When `plugin/shell` is present, links it into temp `NOCTALIA_DATA_HOME/noctalia/plugins/chromeos-shell`
- * with a companion `00-plugins.toml` enabling `chromeos/shell` so `chromeos/shell:shelf-status`
+ * When `chromeos-shell/` is present, links it into temp `NOCTALIA_DATA_HOME/noctalia/plugins/chromeos-shell`
+ * with a companion `00-plugins.toml` enabling `bergabruh/chromeos-shell` so `bergabruh/chromeos-shell:shelf-status`
  * validates cleanly with 0 errors and 0 warnings.
  */
 export function runNoctaliaConfigValidate(
@@ -390,7 +390,7 @@ export function runNoctaliaConfigValidate(
       fs.symlinkSync(pluginDir, path.join(pluginsDir, "chromeos-shell"));
       fs.writeFileSync(
         path.join(cfgDir, "00-plugins.toml"),
-        '[plugins]\nenabled = ["chromeos/shell"]\n',
+        '[plugins]\nenabled = ["bergabruh/chromeos-shell"]\n',
         "utf8",
       );
       fs.copyFileSync(tomlPath, path.join(cfgDir, "90-chromeos.toml"));

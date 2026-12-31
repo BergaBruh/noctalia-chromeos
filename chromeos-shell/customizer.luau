@@ -1,8 +1,8 @@
 --!nonstrict
--- In-Shell ChromeOS Visual Customizer Panel (chromeos/shell:customizer).
+-- In-Shell ChromeOS Visual Customizer Panel (bergabruh/chromeos-shell:customizer).
 -- Provides native ui.colorPicker, presets, ColorScheme, Light/Dark, blur/opacity,
 -- HighlightBorder, corner radius scale, shelf density/position, live surface preview,
--- one-click Apply via engine/src/cli.ts, and a shortcut to ChromeOS Visual Studio.
+-- and one-click Apply using the built-in pure Luau HCT compiler.
 
 local Theme = require("./lib/theme.luau")
 local System = require("./lib/system.luau")
@@ -153,7 +153,7 @@ render = function()
   local pillRadius = Theme.effectiveRadius(16, draft)
   local seedHex = Theme.normalizeHex6(draft.color.seedColor, "#669df6")
 
-  -- Header: Title + Open ChromeOS Studio + Close
+  -- Header: Title + Close
   local header = ui.row({
     key = "customizer-header",
     gap = 8,
@@ -184,29 +184,15 @@ render = function()
         flexGrow = 1,
       }),
     }),
-    ui.row({ gap = 6, align = "center" }, {
-      ui.button({
-        key = "btn-open-studio",
-        text = noctalia.tr("customizer.open_studio"),
-        glyph = "external-link",
-        glyphSize = 14,
-        fontSize = 12,
-        variant = "outline",
-        controlSize = "sm",
-        onClick = function()
-          System.openVisualStudio()
-        end,
-      }),
-      ui.button({
-        key = "btn-close",
-        glyph = "x",
-        glyphSize = 14,
-        variant = "ghost",
-        controlSize = "sm",
-        onClick = function()
-          panel.close()
-        end,
-      }),
+    ui.button({
+      key = "btn-close",
+      glyph = "x",
+      glyphSize = 14,
+      variant = "ghost",
+      controlSize = "sm",
+      onClick = function()
+        panel.close()
+      end,
     }),
   })
 
@@ -644,7 +630,7 @@ render = function()
           statusIsError = false
           statusMsg = noctalia.tr("customizer.applying")
           render()
-          System.applyThemeViaEngine(draft, function(ok, msg)
+          System.applyTheme(draft, function(ok, msg)
             applying = false
             statusIsError = not ok
             statusMsg = ok and noctalia.tr("customizer.applied_ok") or tostring(msg)

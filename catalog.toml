@@ -1,0 +1,12 @@
+[[plugin]]
+id           = "bergabruh/chromeos-shell"
+name         = "ChromeOS Shell"
+version      = "1.0.0"
+author       = "bergabruh"
+license      = "MIT"
+icon         = "palette"
+description  = "ChromeOS GM3 Status Area, Quick Settings bubble, Notification Center, and HCT Theme Customizer."
+deprecated   = false
+plugin_api   = 52
+tags         = ["bar", "panel", "service", "theming", "system", "utility"]
+dependencies = []

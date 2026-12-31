@@ -645,7 +645,7 @@ render = function()
         render()
       end,
       onDrillIn = function()
-        noctalia.togglePanel("chromeos/shell:notifications")
+        noctalia.togglePanel("bergabruh/chromeos-shell:notifications")
       end,
     }),
     primaryTile(tokens, themeCfg, {
@@ -755,7 +755,7 @@ render = function()
       active = false,
       tooltip = noctalia.tr("qs.customizer_tooltip"),
       onClick = function()
-        noctalia.togglePanel("chromeos/shell:customizer")
+        noctalia.togglePanel("bergabruh/chromeos-shell:customizer")
       end,
     }),
   }))
@@ -910,7 +910,7 @@ render = function()
       glyph = "bell",
       tooltip = noctalia.tr("qs.notifications_tooltip"),
       onClick = function()
-        noctalia.togglePanel("chromeos/shell:notifications")
+        noctalia.togglePanel("bergabruh/chromeos-shell:notifications")
       end,
     }),
     footerIconButton(tokens, themeCfg, {
@@ -918,7 +918,7 @@ render = function()
       glyph = "palette",
       tooltip = noctalia.tr("qs.customizer_tooltip"),
       onClick = function()
-        noctalia.togglePanel("chromeos/shell:customizer")
+        noctalia.togglePanel("bergabruh/chromeos-shell:customizer")
       end,
     }),
     footerIconButton(tokens, themeCfg, {

@@ -9,7 +9,7 @@ set -euo pipefail
 #   1. Shell script syntax (`bash -n`) & executable permissions
 #   2. Reference templates (`templates/noctalia`, `templates/niri`, `templates/gtk-qt`)
 #   3. Theme Engine (`engine/`) unit tests + `noctalia config validate` on all presets
-#   4. Noctalia v5 Luau plugin (`noctalia plugins lint plugin/shell`)
+#   4. Noctalia v5 Luau plugin (`noctalia plugins lint chromeos-shell`)
 #   5. Native Rust GPUI Studio (`studio/`) cargo test + cargo check (when present)
 # =============================================================================
 
@@ -27,8 +27,8 @@ export NOCTALIA_CONFIG_HOME="$SANDBOX_ROOT/config"
 export NOCTALIA_STATE_HOME="$SANDBOX_ROOT/state"
 export NOCTALIA_DATA_HOME="$SANDBOX_ROOT/data"
 mkdir -p "$NOCTALIA_CONFIG_HOME/noctalia" "$NOCTALIA_STATE_HOME/noctalia" "$NOCTALIA_DATA_HOME/noctalia/plugins"
-if [[ -d "$REPO_ROOT/plugin/shell" ]]; then
-  ln -sfn "$REPO_ROOT/plugin/shell" "$NOCTALIA_DATA_HOME/noctalia/plugins/chromeos-shell"
+if [[ -d "$REPO_ROOT/chromeos-shell" ]]; then
+  ln -sfn "$REPO_ROOT/chromeos-shell" "$NOCTALIA_DATA_HOME/noctalia/plugins/chromeos-shell"
 fi
 
 PASS_COUNT=0
@@ -58,7 +58,7 @@ Runs the full offline/sandbox verification suite for noctalia-chromeos:
   1. Shell script syntax (bash -n) and executable bit checks
   2. Reference template validation (Noctalia TOML, Niri KDL, GTK4 CSS)
   3. Theme Engine unit tests + compile & noctalia config validate on all presets
-  4. Luau plugin static lint (noctalia plugins lint plugin/shell)
+  4. Luau plugin static lint (noctalia plugins lint chromeos-shell)
   5. Native Rust GPUI Studio cargo test + cargo check (if cargo & studio/ exist)
 
 All checks execute strictly inside /tmp with zero mutation of ~/.config.
@@ -121,7 +121,7 @@ sed \
   -e 's/{{ANIMATION_SPEED}}/1.0/g' \
   "$REPO_ROOT/templates/noctalia/90-chromeos.toml.tmpl" > "$TMPL_OUT/90-chromeos.toml"
 
-printf '[plugins]\nenabled = ["chromeos/shell"]\n' > "$TMPL_OUT/00-plugins.toml"
+printf '[plugins]\nenabled = ["bergabruh/chromeos-shell"]\n' > "$TMPL_OUT/00-plugins.toml"
 
 if grep -q '{{' "$TMPL_OUT/90-chromeos.toml"; then
   fail "Unresolved placeholders remain in rendered 90-chromeos.toml"
@@ -187,7 +187,7 @@ if [[ -f "$REPO_ROOT/engine/src/cli.ts" ]]; then
     out_dir="$SANDBOX_ROOT/presets/$preset_name"
     mkdir -p "$out_dir"
 
-    printf '[plugins]\nenabled = ["chromeos/shell"]\n' > "$out_dir/00-plugins.toml"
+    printf '[plugins]\nenabled = ["bergabruh/chromeos-shell"]\n' > "$out_dir/00-plugins.toml"
 
     if node "$REPO_ROOT/engine/src/cli.ts" compile "$preset" --out-dir "$out_dir" \
       && noctalia config validate "$out_dir"; then
@@ -224,14 +224,14 @@ fi
 # -----------------------------------------------------------------------------
 section "4/6 Noctalia v5 Luau plugin lint"
 
-if [[ -f "$REPO_ROOT/plugin/shell/plugin.toml" ]]; then
-  if noctalia plugins lint "$REPO_ROOT/plugin/shell"; then
-    pass "noctalia plugins lint plugin/shell"
+if [[ -f "$REPO_ROOT/chromeos-shell/plugin.toml" ]]; then
+  if noctalia plugins lint "$REPO_ROOT/chromeos-shell"; then
+    pass "noctalia plugins lint chromeos-shell"
   else
-    fail "noctalia plugins lint plugin/shell"
+    fail "noctalia plugins lint chromeos-shell"
   fi
 else
-  fail "plugin/shell/plugin.toml not found"
+  fail "chromeos-shell/plugin.toml not found"
 fi
 
 # -----------------------------------------------------------------------------

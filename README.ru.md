@@ -10,7 +10,7 @@
 
 ## Скриншоты
 
-### ChromeOS Shelf, Quick Settings и центр уведомлений (`chromeos/shell`)
+### ChromeOS Shelf, Quick Settings и центр уведомлений (`bergabruh/chromeos-shell`)
 | Quick Settings Bubble | Центр уведомлений |
 |---|---|
 | ![ChromeOS Quick Settings](docs/screenshots/quick-settings.png) | ![ChromeOS Notification Center](docs/screenshots/notifications.png) |
@@ -31,7 +31,7 @@
 |---|---|
 | `engine/` | Детерминированный HCT/Monet-компилятор (Node.js 24 + TypeScript, 5 схем: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`). Генерирует Noctalia Palette Format 2 (`palette.json`), полные токены (`tokens.json`), drop-in профиль `90-chromeos.toml` и правила размытия `chromeos-blur.kdl`. |
 | `schema/` & `presets/` | JSON Schema (`chromeos-theme.schema.json`) и готовые пресеты ChromeOS (`authentic-dark`, `authentic-light`, `vibrant-dark`, `expressive-dark`, `neutral-dark`, `static-blue`). |
-| `plugin/` | Плагин Noctalia v5 (`chromeos/shell`, Luau `plugin_api = 51`): виджет Status Area (`shelf-status`), всплывающее окно Quick Settings (`quick-settings`) с `FeatureTile` и dual-stroke `HighlightBorder`, центр уведомлений (`notifications`) и встроенный кастомайзер (`customizer`). |
+| `chromeos-shell/` | Самодостаточный плагин Noctalia v5 (`bergabruh/chromeos-shell`, чистый Luau `plugin_api = 52`, без внешних зависимостей): виджет Status Area (`shelf-status`), всплывающее окно Quick Settings (`quick-settings`) с `FeatureTile` и dual-stroke `HighlightBorder`, центр уведомлений (`notifications`), D-Bus сервис (`notif-watcher`) и встроенный HCT-кастомайзер (`customizer`). Готов для подключения как Git-источник Noctalia или публикации в `noctalia-dev/community-plugins`. |
 | `studio/` | **Native Rust GPUI Visual Studio** (`noctalia-chromeos-studio`, `gpui 0.3.0`): нативное Wayland-приложение с локальным HCT-движком на Rust, живой сценой рабочего стола ChromeOS, инспектором токенов/WCAG и кнопками `Validate` / `Apply`. |
 | `templates/` | Справочные шаблоны: `noctalia/90-chromeos.toml.tmpl`, `niri/chromeos-blur.kdl.tmpl` и опциональные GTK4/libadwaita-стили `gtk-qt/chromeos-overrides.css`. |
 | `scripts/` | Безопасные скрипты: `sandbox-run.sh` (песочница в `/tmp`), `install.sh` (установка/удаление с бэкапами и `--dry-run`), `verify.sh` (единая проверка всего репозитория). |
@@ -49,7 +49,7 @@
 
 ## 1. Быстрая проверка в песочнице (без изменений в `~/.config`)
 
-Скрипт `sandbox-run.sh` поднимает изолированное окружение в `/tmp` через `NOCTALIA_CONFIG_HOME`, `NOCTALIA_STATE_HOME` и `NOCTALIA_DATA_HOME`, компилирует выбранный пресет, линкует `plugin/shell` и прогоняет `noctalia config validate`, `noctalia plugins lint` и `niri validate`:
+Скрипт `sandbox-run.sh` поднимает изолированное окружение в `/tmp` через `NOCTALIA_CONFIG_HOME`, `NOCTALIA_STATE_HOME` и `NOCTALIA_DATA_HOME`, компилирует выбранный пресет, линкует `chromeos-shell/` и прогоняет `noctalia config validate`, `noctalia plugins lint` и `niri validate`:
 
 ```bash
 # Проверка пресета в /tmp (автоочистка после завершения)
@@ -99,25 +99,32 @@ cargo run --manifest-path studio/Cargo.toml --release
 
 После сборки бинарника `studio/target/release/noctalia-chromeos-studio` кнопка **Visual Studio** во встроенном кастомайзере автоматически открывает именно нативное GPUI-приложение.
 
-### Встроенный In-Shell Customizer и Status Area (`chromeos/shell`)
+### Встроенный In-Shell Customizer и Status Area (`bergabruh/chromeos-shell`)
 
-На нижней панели монтируется виджет `chromeos/shell:shelf-status` со стандартным поведением ChromeOS:
-- **Круглый счётчик уведомлений (`[3]`)** → Notification Center (`chromeos/shell:notifications`)
+Самодостаточный плагин можно установить напрямую как Git-источник Noctalia без запуска `install.sh`:
+
+```bash
+noctalia msg plugins source add chromeos git https://github.com/BergaBruh/noctalia-chromeos
+noctalia msg plugins enable bergabruh/chromeos-shell
+```
+
+На нижней панели монтируется виджет `bergabruh/chromeos-shell:shelf-status` со стандартным поведением ChromeOS:
+- **Круглый счётчик уведомлений (`[3]`)** → Notification Center (`bergabruh/chromeos-shell:notifications`)
 - **Пилюля даты (`Dec 17`)** → Календарь и большие часы (`control-center calendar`)
-- **Пилюля статуса (`HH:MM`, Wi-Fi, BT, батарея)** → Quick Settings Bubble (`chromeos/shell:quick-settings`)
-- **Правый клик по Status Area** → In-Shell Customizer (`chromeos/shell:customizer`)
+- **Пилюля статуса (`HH:MM`, Wi-Fi, BT, батарея)** → Quick Settings Bubble (`bergabruh/chromeos-shell:quick-settings`)
+- **Правый клик по Status Area** → In-Shell Customizer (`bergabruh/chromeos-shell:customizer`)
 
 Панели также можно открывать по IPC (удобно повесить на хоткеи в Niri):
 
 ```bash
 # Встроенный быстрый кастомайзер (seed-цвет, схема, Light/Dark, blur, плотность Shelf)
-noctalia msg panel-toggle chromeos/shell:customizer
+noctalia msg panel-toggle bergabruh/chromeos-shell:customizer
 
 # ChromeOS Quick Settings Bubble
-noctalia msg panel-toggle chromeos/shell:quick-settings
+noctalia msg panel-toggle bergabruh/chromeos-shell:quick-settings
 
 # ChromeOS Notification Center
-noctalia msg panel-toggle chromeos/shell:notifications
+noctalia msg panel-toggle bergabruh/chromeos-shell:notifications
 ```
 
 ---
@@ -173,7 +180,7 @@ include "chromeos-blur.kdl" // blur (passes 3, offset 3.0), xray false для ^n
 1. `bash -n` и права `+x` на всех скриптах в `scripts/`
 2. Валидация справочных шаблонов (`templates/noctalia/90-chromeos.toml.tmpl` через `noctalia config validate`, `templates/niri/chromeos-blur.kdl.tmpl` через `niri validate -c`, проверка синтаксиса `templates/gtk-qt/chromeos-overrides.css`)
 3. Unit-тесты `engine/` (`node --test`) + компиляция и `noctalia config validate` для каждого пресета из `presets/*.json`
-4. `noctalia plugins lint plugin/shell`
+4. `noctalia plugins lint chromeos-shell`
 5. `cargo test --manifest-path studio/Cargo.toml` и `cargo check --manifest-path studio/Cargo.toml` (если установлен `cargo`)
 
 Ручные команды CLI-движка:

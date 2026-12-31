@@ -402,13 +402,13 @@ test("Noctalia v5.6.0 visual polish: 2x corner_radius_scale, borderless Shelf/ch
   assert.doesNotMatch(t, /\[\[bar\.chromeos_shelf\.capsule_group\]\]/);
   assert.match(t, /\[widget\.launcher\][\s\S]*?glyph = "circle-dot"[\s\S]*?scale = 1\.35[\s\S]*?capsule = true/);
   assert.match(t, /\[widget\.taskbar\][\s\S]*?icon_scale = 2\.0[\s\S]*?scale = 1\.1[\s\S]*?colorize_icons = false[\s\S]*?active_indicator_color = "on_surface"/);
-  assert.match(t, /\[widget\.chromeos_status\][\s\S]*?type = "chromeos\/shell:shelf-status"[\s\S]*?capsule = false/);
+  assert.match(t, /\[widget\.chromeos_status\][\s\S]*?type = "bergabruh\/chromeos-shell:shelf-status"[\s\S]*?capsule = false/);
   assert.match(t, /\[widget\.clock\][\s\S]*?anchor = false/);
-  assert.match(t, /\[widget\.clock\.actions\][\s\S]*?left = "panel-toggle chromeos\/shell:quick-settings"[\s\S]*?right = "panel-toggle chromeos\/shell:customizer"/);
-  assert.match(t, /\[widget\.date\.actions\][\s\S]*?left = "panel-toggle control-center calendar"[\s\S]*?right = "panel-toggle chromeos\/shell:customizer"/);
-  assert.match(t, /\[widget\.volume\.actions\][\s\S]*?left = "panel-toggle chromeos\/shell:quick-settings"/);
-  assert.match(t, /\[widget\.network\.actions\][\s\S]*?left = "panel-toggle chromeos\/shell:quick-settings"/);
-  assert.match(t, /\[widget\.battery\.actions\][\s\S]*?left = "panel-toggle chromeos\/shell:quick-settings"/);
+  assert.match(t, /\[widget\.clock\.actions\][\s\S]*?left = "panel-toggle bergabruh\/chromeos-shell:quick-settings"[\s\S]*?right = "panel-toggle bergabruh\/chromeos-shell:customizer"/);
+  assert.match(t, /\[widget\.date\.actions\][\s\S]*?left = "panel-toggle control-center calendar"[\s\S]*?right = "panel-toggle bergabruh\/chromeos-shell:customizer"/);
+  assert.match(t, /\[widget\.volume\.actions\][\s\S]*?left = "panel-toggle bergabruh\/chromeos-shell:quick-settings"/);
+  assert.match(t, /\[widget\.network\.actions\][\s\S]*?left = "panel-toggle bergabruh\/chromeos-shell:quick-settings"/);
+  assert.match(t, /\[widget\.battery\.actions\][\s\S]*?left = "panel-toggle bergabruh\/chromeos-shell:quick-settings"/);
   assert.match(t, /\[notification\][\s\S]*?border = false[\s\S]*?border_width = 0\.0/);
   assert.match(t, /\[osd\][\s\S]*?border = false[\s\S]*?border_width = 0\.0[\s\S]*?position = "bottom_center"[\s\S]*?position_vertical = "bottom_center"/);
 
@@ -490,7 +490,7 @@ test("Live config-set sync commands cover OSD, Notification, Panel, Bar, and val
   }
   const syntheticToml = [
     "[widget.chromeos_status]",
-    'type = "chromeos/shell:shelf-status"',
+    'type = "bergabruh/chromeos-shell:shelf-status"',
     "capsule = false",
     "",
     ...Array.from(tables.entries()).flatMap(([tbl, rows]) => [`[${tbl}]`, ...rows, ""]),

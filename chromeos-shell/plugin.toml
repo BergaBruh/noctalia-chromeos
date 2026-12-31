@@ -1,22 +1,15 @@
-id           = "chromeos/shell"
+id           = "bergabruh/chromeos-shell"
 name         = "ChromeOS Shell"
 version      = "1.0.0"
 plugin_api   = 52
-author       = "chromeos"
+author       = "bergabruh"
 license      = "MIT"
 icon         = "palette"
-description  = "ChromeOS GM3 (Jelly) Status Area, Quick Settings bubble, Notification Center, and In-Shell Theme Customizer."
-tags         = ["chromeos", "material3", "theming", "quick-settings", "notifications", "status"]
-dependencies = ["node"]
+description  = "ChromeOS GM3 Status Area, Quick Settings bubble, Notification Center, and HCT Theme Customizer."
+tags         = ["bar", "panel", "service", "theming", "system", "utility"]
+dependencies = []
 
 # ── Shared plugin-level settings ──────────────────────────────────────────────
-
-[[setting]]
-key             = "repo_path"
-type            = "folder"
-label_key       = "settings.repo_path.label"
-description_key = "settings.repo_path.description"
-default         = ""
 
 [[setting]]
 key             = "show_date_pill"

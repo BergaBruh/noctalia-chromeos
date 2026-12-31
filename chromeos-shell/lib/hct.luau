@@ -1,0 +1,541 @@
+--!nonstrict
+-- Pure Luau implementation of Google Material Color Utilities HCT / CAM16
+-- and ChromeOS GM3 (Jelly) tonal palette generation.
+-- Mirrors Chromium ui/color/dynamic_color/palette_factory.cc,
+-- ash/style/harmonized_colors.cc, and ash/style/sparkle_colors.cc.
+
+local M = {}
+
+local atan2 = math.atan2 or math.atan
+
+local SRGB_TO_XYZ = {
+  { 0.41233895, 0.35762064, 0.18051042 },
+  { 0.2126, 0.7152, 0.0722 },
+  { 0.01932141, 0.11916382, 0.95034478 },
+}
+
+local XYZ_TO_SRGB = {
+  { 3.2413774792388685, -1.5376652402851851, -0.49885366846268053 },
+  { -0.9691452513005321, 1.8758853451067872, 0.04156585616912061 },
+  { 0.05562093689691305, -0.20395524564742123, 1.0571799111220335 },
+}
+
+local WHITE_POINT_D65 = { 95.047, 100.0, 108.883 }
+
+local XYZ_TO_CAM16RGB = {
+  { 0.401288, 0.650173, -0.051461 },
+  { -0.250268, 1.204414, 0.045854 },
+  { -0.002079, 0.048952, 0.953127 },
+}
+
+local CAM16RGB_TO_XYZ = {
+  { 1.8620678, -1.0112547, 0.14918678 },
+  { 0.38752654, 0.62144744, -0.00897398 },
+  { -0.0158415, -0.03412294, 1.0499644 },
+}
+
+local function matrixMul(v, m)
+  return {
+    v[1] * m[1][1] + v[2] * m[1][2] + v[3] * m[1][3],
+    v[1] * m[2][1] + v[2] * m[2][2] + v[3] * m[2][3],
+    v[1] * m[3][1] + v[2] * m[3][2] + v[3] * m[3][3],
+  }
+end
+
+local function sign(x)
+  if x > 0 then
+    return 1
+  elseif x < 0 then
+    return -1
+  end
+  return 0
+end
+
+local function cbrt(x)
+  if x < 0 then
+    return -((-x) ^ (1 / 3))
+  end
+  return x ^ (1 / 3)
+end
+
+local function round(x)
+  return math.floor(x + 0.5)
+end
+
+local function linearized(rgbComponent)
+  local normalized = rgbComponent / 255.0
+  if normalized <= 0.040449936 then
+    return (normalized / 12.92) * 100.0
+  end
+  return (((normalized + 0.055) / 1.055) ^ 2.4) * 100.0
+end
+
+local function delinearized(rgbComponent)
+  local normalized = rgbComponent / 100.0
+  local delin
+  if normalized <= 0.0031308 then
+    delin = normalized * 12.92
+  else
+    delin = 1.055 * (normalized ^ (1.0 / 2.4)) - 0.055
+  end
+  return math.max(0, math.min(255, round(delin * 255.0)))
+end
+
+local function labF(t)
+  local e = 216.0 / 24389.0
+  local kappa = 24389.0 / 27.0
+  if t > e then
+    return cbrt(t)
+  end
+  return (kappa * t + 16.0) / 116.0
+end
+
+local function labInvF(ft)
+  local e = 216.0 / 24389.0
+  local kappa = 24389.0 / 27.0
+  local ft3 = ft * ft * ft
+  if ft3 > e then
+    return ft3
+  end
+  return (116.0 * ft - 16.0) / kappa
+end
+
+local function yFromLstar(lstar)
+  return 100.0 * labInvF((lstar + 16.0) / 116.0)
+end
+
+local function lstarFromY(y)
+  return labF(y / 100.0) * 116.0 - 16.0
+end
+
+local function lerp(a, b, t)
+  return (1.0 - t) * a + t * b
+end
+
+function M.sanitizeDegrees(deg)
+  local d = deg % 360.0
+  if d < 0 then
+    d = d + 360.0
+  end
+  return d
+end
+
+local function makeDefaultViewingConditions()
+  local whitePoint = WHITE_POINT_D65
+  local adaptingLuminance = ((200.0 / math.pi) * yFromLstar(50.0)) / 100.0
+  local backgroundLstar = 50.0
+  local surround = 2.0
+  local f = 0.8 + surround / 10.0
+  local c = lerp(0.59, 0.69, (f - 0.9) * 10.0)
+  local nc = f
+  local rgbW = matrixMul(whitePoint, XYZ_TO_CAM16RGB)
+  local d = f * (1.0 - (1.0 / 3.6) * math.exp((-adaptingLuminance - 42.0) / 92.0))
+  d = math.max(0.0, math.min(1.0, d))
+  local rgbD = {
+    d * (100.0 / rgbW[1]) + 1.0 - d,
+    d * (100.0 / rgbW[2]) + 1.0 - d,
+    d * (100.0 / rgbW[3]) + 1.0 - d,
+  }
+  local k = 1.0 / (5.0 * adaptingLuminance + 1.0)
+  local k4 = k * k * k * k
+  local k4f = 1.0 - k4
+  local fl = k4 * adaptingLuminance + 0.1 * k4f * k4f * cbrt(5.0 * adaptingLuminance)
+  local n = yFromLstar(backgroundLstar) / whitePoint[2]
+  local z = 1.48 + math.sqrt(n)
+  local nbb = 0.725 / (n ^ 0.2)
+  local ncb = nbb
+  local rgbA = {}
+  for i = 1, 3 do
+    local af = ((fl * rgbD[i] * rgbW[i]) / 100.0) ^ 0.42
+    rgbA[i] = (400.0 * af) / (af + 27.13)
+  end
+  local aw = (2.0 * rgbA[1] + rgbA[2] + 0.05 * rgbA[3]) * nbb
+  return {
+    n = n,
+    aw = aw,
+    nbb = nbb,
+    ncb = ncb,
+    c = c,
+    nc = nc,
+    rgbD = rgbD,
+    fl = fl,
+    z = z,
+  }
+end
+
+local VC = makeDefaultViewingConditions()
+
+function M.hexToRgb(hex)
+  local clean = tostring(hex or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^#", "")
+  if #clean == 8 then
+    clean = clean:sub(1, 6)
+  elseif #clean == 3 then
+    clean = clean:sub(1, 1):rep(2) .. clean:sub(2, 2):rep(2) .. clean:sub(3, 3):rep(2)
+  end
+  if #clean ~= 6 or not clean:match("^[0-9a-fA-F]+$") then
+    return { 102, 157, 246 }
+  end
+  return {
+    tonumber(clean:sub(1, 2), 16) or 0,
+    tonumber(clean:sub(3, 4), 16) or 0,
+    tonumber(clean:sub(5, 6), 16) or 0,
+  }
+end
+
+function M.rgbToHex(rgb)
+  local r = math.max(0, math.min(255, round(rgb[1])))
+  local g = math.max(0, math.min(255, round(rgb[2])))
+  local b = math.max(0, math.min(255, round(rgb[3])))
+  return string.format("#%02x%02x%02x", r, g, b)
+end
+
+function M.rgbToHexAlpha(rgb, alpha)
+  local a = math.max(0, math.min(255, round(alpha * 255)))
+  return string.format("%s%02x", M.rgbToHex(rgb), a)
+end
+
+function M.alphaBlend(fg, alpha, bg)
+  local a = math.max(0, math.min(1, alpha))
+  local inv = 1.0 - a
+  return {
+    math.max(0, math.min(255, round(fg[1] * a + bg[1] * inv))),
+    math.max(0, math.min(255, round(fg[2] * a + bg[2] * inv))),
+    math.max(0, math.min(255, round(fg[3] * a + bg[3] * inv))),
+  }
+end
+
+-- Chromium crbug.com/1457314: substitute #010101 for #000000 so libmonet produces
+-- neutral blue instead of pink.
+function M.normalizeSeedColor(hex)
+  local rgb = M.hexToRgb(hex)
+  if rgb[1] == 0 and rgb[2] == 0 and rgb[3] == 0 then
+    return "#010101"
+  end
+  return M.rgbToHex(rgb)
+end
+
+function M.rgbToHsvHue(rgb)
+  local r = rgb[1] / 255.0
+  local g = rgb[2] / 255.0
+  local b = rgb[3] / 255.0
+  local maxV = math.max(r, g, b)
+  local minV = math.min(r, g, b)
+  local delta = maxV - minV
+  if delta == 0 then
+    return 0
+  end
+  local h
+  if maxV == r then
+    h = ((g - b) / delta) % 6
+  elseif maxV == g then
+    h = (b - r) / delta + 2
+  else
+    h = (r - g) / delta + 4
+  end
+  return M.sanitizeDegrees(h * 60)
+end
+
+function M.rgbToHct(rgb)
+  local rl = linearized(rgb[1])
+  local gl = linearized(rgb[2])
+  local bl = linearized(rgb[3])
+  local xyz = matrixMul({ rl, gl, bl }, SRGB_TO_XYZ)
+  local cam = matrixMul(xyz, XYZ_TO_CAM16RGB)
+  local rD = VC.rgbD[1] * cam[1]
+  local gD = VC.rgbD[2] * cam[2]
+  local bD = VC.rgbD[3] * cam[3]
+  local rAf = ((VC.fl * math.abs(rD)) / 100.0) ^ 0.42
+  local gAf = ((VC.fl * math.abs(gD)) / 100.0) ^ 0.42
+  local bAf = ((VC.fl * math.abs(bD)) / 100.0) ^ 0.42
+  local rA = sign(rD) * ((400.0 * rAf) / (rAf + 27.13))
+  local gA = sign(gD) * ((400.0 * gAf) / (gAf + 27.13))
+  local bA = sign(bD) * ((400.0 * bAf) / (bAf + 27.13))
+  local a = (11.0 * rA - 12.0 * gA + bA) / 11.0
+  local bC = (rA + gA - 2.0 * bA) / 9.0
+  local u = (20.0 * rA + 20.0 * gA + 21.0 * bA) / 20.0
+  local p2 = (40.0 * rA + 20.0 * gA + bA) / 20.0
+  local hue = M.sanitizeDegrees((atan2(bC, a) * 180.0) / math.pi)
+  local ac = p2 * VC.nbb
+  local j = ac <= 0 and 0 or (100.0 * ((ac / VC.aw) ^ (VC.c * VC.z)))
+  local huePrime = hue < 20.14 and (hue + 360.0) or hue
+  local eHue = 0.25 * (math.cos((huePrime * math.pi) / 180.0 + 2.0) + 3.8)
+  local p1 = (50000.0 / 13.0) * eHue * VC.nc * VC.ncb
+  local t = (p1 * math.sqrt(a * a + bC * bC)) / (u + 0.305)
+  local alpha = t <= 0 and 0 or ((t ^ 0.9) * ((1.64 - (0.29 ^ VC.n)) ^ 0.73))
+  local chroma = alpha * math.sqrt(j / 100.0)
+  local tone = lstarFromY(xyz[2])
+  return { hue = hue, chroma = chroma, tone = tone }
+end
+
+local function cam16JchToRgbLinear(j, chroma, hue)
+  local alpha = (chroma == 0 or j == 0) and 0 or (chroma / math.sqrt(j / 100.0))
+  local t = alpha > 0 and ((alpha / ((1.64 - (0.29 ^ VC.n)) ^ 0.73)) ^ (1.0 / 0.9)) or 0
+  local hRad = (hue * math.pi) / 180.0
+  local eHue = 0.25 * (math.cos(hRad + 2.0) + 3.8)
+  local ac = VC.aw * ((j / 100.0) ^ (1.0 / VC.c / VC.z))
+  local p1 = eHue * (50000.0 / 13.0) * VC.nc * VC.ncb
+  local p2 = ac / VC.nbb
+  local hSin = math.sin(hRad)
+  local hCos = math.cos(hRad)
+  local gamma = (23.0 * (p2 + 0.305) * t) / (23.0 * p1 + 11.0 * t * hCos + 108.0 * t * hSin)
+  local a = gamma * hCos
+  local b = gamma * hSin
+  local rA = (460.0 * p2 + 451.0 * a + 288.0 * b) / 1403.0
+  local gA = (460.0 * p2 - 891.0 * a - 261.0 * b) / 1403.0
+  local bA = (460.0 * p2 - 220.0 * a - 6300.0 * b) / 1403.0
+
+  local function invAdapt(val, rd)
+    if math.abs(val) >= 399.999 then
+      return nil
+    end
+    local base = (27.13 * math.abs(val)) / (400.0 - math.abs(val))
+    return (sign(val) * (100.0 / VC.fl) * (base ^ (1.0 / 0.42))) / rd
+  end
+
+  local rF = invAdapt(rA, VC.rgbD[1])
+  local gF = invAdapt(gA, VC.rgbD[2])
+  local bF = invAdapt(bA, VC.rgbD[3])
+  if rF == nil or gF == nil or bF == nil then
+    return nil
+  end
+  local xyz = matrixMul({ rF, gF, bF }, CAM16RGB_TO_XYZ)
+  local srgb = matrixMul(xyz, XYZ_TO_SRGB)
+  return { srgb[1], srgb[2], srgb[3], xyz[2] }
+end
+
+function M.hctToRgb(hue, chroma, tone)
+  if tone <= 0.0001 then
+    return { 0, 0, 0 }
+  end
+  if tone >= 99.9999 then
+    return { 255, 255, 255 }
+  end
+
+  local targetY = yFromLstar(tone)
+
+  local function inGamut(res)
+    if res == nil then
+      return false
+    end
+    local eps = -1e-4
+    return res[1] >= eps and res[1] <= 100.0 + 1e-4
+      and res[2] >= eps and res[2] <= 100.0 + 1e-4
+      and res[3] >= eps and res[3] <= 100.0 + 1e-4
+  end
+
+  local function findJForChroma(c)
+    local low = 0.0
+    local high = 100.0
+    local best = nil
+    for _ = 1, 55 do
+      local mid = (low + high) / 2.0
+      local res = cam16JchToRgbLinear(mid, c, hue)
+      if res == nil then
+        high = mid
+      else
+        if res[4] < targetY then
+          low = mid
+        else
+          high = mid
+        end
+        best = res
+      end
+    end
+    if best == nil or math.abs(best[4] - targetY) > 0.05 then
+      return nil
+    end
+    return best
+  end
+
+  local res = findJForChroma(chroma)
+  if not inGamut(res) then
+    local cLow = 0.0
+    local cHigh = chroma
+    res = findJForChroma(0.0)
+    for _ = 1, 55 do
+      local cMid = (cLow + cHigh) / 2.0
+      local r2 = findJForChroma(cMid)
+      if inGamut(r2) then
+        cLow = cMid
+        res = r2
+      else
+        cHigh = cMid
+      end
+    end
+  end
+
+  if res == nil then
+    return { 128, 128, 128 }
+  end
+  return { delinearized(res[1]), delinearized(res[2]), delinearized(res[3]) }
+end
+
+local TonalPalette = {}
+TonalPalette.__index = TonalPalette
+
+function TonalPalette.new(hue, chroma)
+  return setmetatable({
+    hue = M.sanitizeDegrees(hue),
+    chroma = math.max(0, chroma),
+    _cache = {},
+  }, TonalPalette)
+end
+
+function TonalPalette:toneRgb(tone)
+  local cached = self._cache[tone]
+  if cached ~= nil then
+    return cached
+  end
+  local rgb = M.hctToRgb(self.hue, self.chroma, tone)
+  self._cache[tone] = rgb
+  return rgb
+end
+
+function TonalPalette:toneHex(tone)
+  return M.rgbToHex(self:toneRgb(tone))
+end
+
+M.TonalPalette = TonalPalette
+
+local function getRotatedHue(sourceHue, tbl)
+  for _, pair in ipairs(tbl) do
+    if pair[1] >= sourceHue then
+      return M.sanitizeDegrees(sourceHue + pair[2])
+    end
+  end
+  return sourceHue
+end
+
+local function getAdjustedChroma(sourceHue, tbl)
+  for _, pair in ipairs(tbl) do
+    if pair[1] >= sourceHue then
+      return pair[2]
+    end
+  end
+  return tbl[1][2]
+end
+
+local VIBRANT_SECONDARY_ROTATIONS = {
+  { 0, 18 }, { 41, 15 }, { 61, 10 }, { 101, 12 }, { 131, 15 },
+  { 181, 18 }, { 251, 15 }, { 301, 12 }, { 360, 12 },
+}
+
+local VIBRANT_TERTIARY_ROTATIONS = {
+  { 0, 35 }, { 41, 30 }, { 61, 20 }, { 101, 25 }, { 131, 30 },
+  { 181, 35 }, { 251, 30 }, { 301, 25 }, { 360, 25 },
+}
+
+local NEUTRAL_PRIMARY_CHROMA = {
+  { 0, 12.0 }, { 260, 12.0 }, { 315, 20.0 }, { 360, 12.0 },
+}
+
+local EXPRESSIVE_SECONDARY_ROTATIONS = {
+  { 0, 45 }, { 21, 95 }, { 51, 45 }, { 121, 20 }, { 151, 45 },
+  { 191, 90 }, { 271, 45 }, { 321, 45 }, { 360, 45 },
+}
+
+local EXPRESSIVE_TERTIARY_ROTATIONS = {
+  { 0, 120 }, { 21, 120 }, { 51, 20 }, { 121, 45 }, { 151, 20 },
+  { 191, 15 }, { 271, 20 }, { 321, 120 }, { 360, 120 },
+}
+
+function M.generateCorePalettes(seedHex, scheme, specVersion)
+  local effectiveSeed = M.normalizeSeedColor(seedHex)
+  local hct = M.rgbToHct(M.hexToRgb(effectiveSeed))
+  local hue = hct.hue
+  local errPal = TonalPalette.new(25.0, 84.0)
+  local expressive2025 = specVersion == "2025"
+
+  if scheme == "vibrant" then
+    return {
+      primary = TonalPalette.new(hue, 200.0),
+      secondary = TonalPalette.new(getRotatedHue(hue, VIBRANT_SECONDARY_ROTATIONS), expressive2025 and 32.0 or 24.0),
+      tertiary = TonalPalette.new(getRotatedHue(hue, VIBRANT_TERTIARY_ROTATIONS), expressive2025 and 40.0 or 32.0),
+      neutral = TonalPalette.new(hue, expressive2025 and 12.0 or 8.0),
+      neutralvariant = TonalPalette.new(hue, expressive2025 and 16.0 or 12.0),
+      error = errPal,
+    }
+  elseif scheme == "neutral" or scheme == "static" then
+    local baseNeutralChroma = getAdjustedChroma(hue, NEUTRAL_PRIMARY_CHROMA)
+    return {
+      primary = TonalPalette.new(hue, expressive2025 and (baseNeutralChroma + 4.0) or baseNeutralChroma),
+      secondary = TonalPalette.new(hue, expressive2025 and 10.0 or 8.0),
+      tertiary = TonalPalette.new(hue, expressive2025 and 20.0 or 16.0),
+      neutral = TonalPalette.new(hue, expressive2025 and 4.0 or 2.0),
+      neutralvariant = TonalPalette.new(hue, expressive2025 and 4.0 or 2.0),
+      error = errPal,
+    }
+  elseif scheme == "expressive" then
+    return {
+      primary = TonalPalette.new(M.sanitizeDegrees(hue - 90.0), expressive2025 and 48.0 or 40.0),
+      secondary = TonalPalette.new(getRotatedHue(hue, EXPRESSIVE_SECONDARY_ROTATIONS), expressive2025 and 32.0 or 24.0),
+      tertiary = TonalPalette.new(getRotatedHue(hue, EXPRESSIVE_TERTIARY_ROTATIONS), expressive2025 and 40.0 or 32.0),
+      neutral = TonalPalette.new(hue, expressive2025 and 12.0 or 8.0),
+      neutralvariant = TonalPalette.new(hue, expressive2025 and 16.0 or 12.0),
+      error = errPal,
+    }
+  end
+
+  -- Default: tonal_spot
+  return {
+    primary = TonalPalette.new(hue, expressive2025 and 48.0 or 40.0),
+    secondary = TonalPalette.new(hue, expressive2025 and 20.0 or 16.0),
+    tertiary = TonalPalette.new(M.sanitizeDegrees(hue + 60.0), expressive2025 and 30.0 or 24.0),
+    neutral = TonalPalette.new(hue, expressive2025 and 8.0 or 6.0),
+    neutralvariant = TonalPalette.new(hue, expressive2025 and 12.0 or 8.0),
+    error = errPal,
+  }
+end
+
+local HARMONIZED_SECTORS = {
+  { maxAngle = 49, red = "#f95c45", green = "#5ba22f", yellow = "#ef9800", blue = "#3f5aa9" },
+  { maxAngle = 159, red = "#ea7135", green = "#4fa834", yellow = "#fbbc04", blue = "#00829d" },
+  { maxAngle = 219, red = "#ea6235", green = "#34a866", yellow = "#fbc104", blue = "#00829d" },
+  { maxAngle = 360, red = "#ea3553", green = "#34a87a", yellow = "#fba904", blue = "#3f5aa9" },
+}
+
+function M.generateHarmonizedPalettes(seedHex, harmonizeStatus)
+  local effectiveSeed = M.normalizeSeedColor(seedHex)
+  local hsvDeg = round(M.rgbToHsvHue(M.hexToRgb(effectiveSeed)))
+  local sector = HARMONIZED_SECTORS[3]
+  if harmonizeStatus ~= false then
+    sector = HARMONIZED_SECTORS[4]
+    for _, s in ipairs(HARMONIZED_SECTORS) do
+      if hsvDeg <= s.maxAngle then
+        sector = s
+        break
+      end
+    end
+  end
+
+  local function makeFromHex(hx)
+    local hct = M.rgbToHct(M.hexToRgb(hx))
+    return TonalPalette.new(hct.hue, hct.chroma)
+  end
+
+  return {
+    red = makeFromHex(sector.red),
+    green = makeFromHex(sector.green),
+    yellow = makeFromHex(sector.yellow),
+    blue = makeFromHex(sector.blue),
+  }
+end
+
+function M.generateSparklePalettes(seedHex)
+  local effectiveSeed = M.normalizeSeedColor(seedHex)
+  local hct = M.rgbToHct(M.hexToRgb(effectiveSeed))
+  if hct.hue > 49.0 and hct.hue < 121.0 then
+    return {
+      analog = TonalPalette.new(283.0, 60.0),
+      muted = TonalPalette.new(273.0, 35.0),
+      complement = TonalPalette.new(170.0, 30.0),
+    }
+  end
+  return {
+    analog = TonalPalette.new(303.0, 60.0),
+    muted = TonalPalette.new(293.0, 35.0),
+    complement = TonalPalette.new(138.0, 30.0),
+  }
+end
+
+return M

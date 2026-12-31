@@ -244,7 +244,7 @@ renderWidget = function()
     radius = outerR,
     tooltip = noctalia.tr("shelf.tooltip.notifications"),
     onClick = function()
-      noctalia.togglePanel("chromeos/shell:notifications")
+      noctalia.togglePanel("bergabruh/chromeos-shell:notifications")
     end,
   }, notifChildren))
 
@@ -332,7 +332,7 @@ renderWidget = function()
       radius = outerR,
       tooltip = noctalia.tr("shelf.tooltip.quick_settings"),
       onClick = function()
-        noctalia.togglePanel("chromeos/shell:quick-settings")
+        noctalia.togglePanel("bergabruh/chromeos-shell:quick-settings")
       end,
     }, statusItems))
   else
@@ -345,7 +345,7 @@ renderWidget = function()
       fill = statusFill,
       tooltip = noctalia.tr("shelf.tooltip.quick_settings"),
       onClick = function()
-        noctalia.togglePanel("chromeos/shell:quick-settings")
+        noctalia.togglePanel("bergabruh/chromeos-shell:quick-settings")
       end,
     }, statusItems))
   end
@@ -421,11 +421,11 @@ function update()
 end
 
 function onClick()
-  noctalia.togglePanel("chromeos/shell:quick-settings")
+  noctalia.togglePanel("bergabruh/chromeos-shell:quick-settings")
 end
 
 function onRightClick()
-  noctalia.togglePanel("chromeos/shell:customizer")
+  noctalia.togglePanel("bergabruh/chromeos-shell:customizer")
 end
 
 function onIpc(event)
@@ -433,8 +433,8 @@ function onIpc(event)
     refreshStatusAsync()
     renderWidget()
   elseif event == "toggle-qs" then
-    noctalia.togglePanel("chromeos/shell:quick-settings")
+    noctalia.togglePanel("bergabruh/chromeos-shell:quick-settings")
   elseif event == "toggle-customizer" then
-    noctalia.togglePanel("chromeos/shell:customizer")
+    noctalia.togglePanel("bergabruh/chromeos-shell:customizer")
   end
 end

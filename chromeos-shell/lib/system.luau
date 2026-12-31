@@ -3,6 +3,7 @@
 -- Uses direct argv arrays in noctalia.runAsync() to avoid shell injection.
 
 local Theme = require("./theme.luau")
+local Compiler = require("./compiler.luau")
 
 local M = {}
 
@@ -13,89 +14,14 @@ local function trim(s)
   return noctalia.string.trim(s)
 end
 
--- ── Repository / Engine CLI Discovery ────────────────────────────────────────
+-- ── Pure Luau HCT Palette Compilation & Live Apply ──────────────────────────
 
-function M.resolveRepoPath()
-  local configured = noctalia.getConfig("repo_path")
-  if type(configured) == "string" and trim(configured) ~= "" then
-    local expanded = noctalia.expandPath(trim(configured))
-    if noctalia.fileExists(expanded .. "/engine/src/cli.ts") then
-      return expanded
-    end
-  end
-
-  local pdir = noctalia.pluginDir()
-  if type(pdir) == "string" and pdir ~= "" then
-    -- Handle .../noctalia-chromeos/plugin/shell -> ../..
-    local candidate = pdir:gsub("/plugin/shell/?$", "")
-    if candidate ~= pdir and noctalia.fileExists(candidate .. "/engine/src/cli.ts") then
-      return candidate
-    end
-    local parentTwo = pdir .. "/../.."
-    if noctalia.fileExists(parentTwo .. "/engine/src/cli.ts") then
-      return parentTwo
-    end
-  end
-
-  for _, fallback in ipairs({
-    "~/Documents/noctalia-chromeos",
-    "~/Projects/noctalia-chromeos",
-    "~/noctalia-chromeos",
-  }) do
-    local expanded = noctalia.expandPath(fallback)
-    if noctalia.fileExists(expanded .. "/engine/src/cli.ts") then
-      return expanded
-    end
-  end
-
-  return nil
-end
-
-function M.applyThemeViaEngine(themeCfg, onDone)
-  local okSave, stagedPathOrErr = Theme.saveDraftThemeConfig(themeCfg)
-  if not okSave then
+function M.applyTheme(themeCfg, onDone)
+  Theme.saveDraftThemeConfig(themeCfg)
+  Compiler.applyLive(themeCfg, Theme.configDir(), function(ok, err)
+    Theme.invalidateCache()
     if onDone then
-      onDone(false, stagedPathOrErr)
-    end
-    return
-  end
-
-  local repoPath = M.resolveRepoPath()
-  if repoPath == nil then
-    if onDone then
-      onDone(false, noctalia.tr("customizer.cli_missing"))
-    end
-    return
-  end
-
-  local cliPath = repoPath .. "/engine/src/cli.ts"
-  local argv = {
-    "sh",
-    "-c",
-    "cli=$(realpath \"$1\" 2>/dev/null || printf '%s' \"$1\"); shift; exec node \"$cli\" \"$@\"",
-    "noctalia-chromeos-apply",
-    cliPath,
-    "apply",
-    stagedPathOrErr,
-  }
-  local nocConfig = noctalia.getenv("NOCTALIA_CONFIG_HOME")
-  if nocConfig ~= nil and nocConfig ~= "" then
-    table.insert(argv, "--config-home")
-    table.insert(argv, noctalia.expandPath(nocConfig) .. "/noctalia")
-  end
-
-  noctalia.runAsync(argv, function(res)
-    if res ~= nil and res.exitCode == 0 then
-      if onDone then
-        onDone(true, trim(res.stdout))
-      end
-    else
-      local errMsg = (res and trim(res.stderr) ~= "" and trim(res.stderr))
-        or (res and trim(res.stdout) ~= "" and trim(res.stdout))
-        or "engine/src/cli.ts apply failed"
-      if onDone then
-        onDone(false, errMsg)
-      end
+      onDone(ok, err)
     end
   end)
 end
@@ -1351,35 +1277,6 @@ function M.openSettings(section)
     noctalia.runAsync({ "noctalia", "msg", "settings-open", section })
   else
     noctalia.runAsync({ "noctalia", "msg", "settings-open" })
-  end
-end
-
-function M.openVisualStudio()
-  local repoPath = M.resolveRepoPath()
-  local binPath = nil
-
-  if repoPath ~= nil then
-    local releaseBin = repoPath .. "/studio/target/release/noctalia-chromeos-studio"
-    local debugBin = repoPath .. "/studio/target/debug/noctalia-chromeos-studio"
-    if noctalia.fileExists(releaseBin) then
-      binPath = releaseBin
-    elseif noctalia.fileExists(debugBin) then
-      binPath = debugBin
-    end
-  end
-
-  if binPath == nil and noctalia.commandExists("noctalia-chromeos-studio") then
-    binPath = "noctalia-chromeos-studio"
-  end
-
-  if binPath ~= nil then
-    local argv = { binPath }
-    local nocConfig = noctalia.getenv("NOCTALIA_CONFIG_HOME")
-    if nocConfig ~= nil and nocConfig ~= "" then
-      table.insert(argv, "--config-home")
-      table.insert(argv, noctalia.expandPath(nocConfig) .. "/noctalia")
-    end
-    noctalia.runAsync(argv)
   end
 end
 

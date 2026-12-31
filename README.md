@@ -10,7 +10,7 @@ Works on top of a standard Noctalia installation without forking C++ code or mod
 
 ## Screenshots
 
-### ChromeOS Shelf, Quick Settings & Notification Center (`chromeos/shell`)
+### ChromeOS Shelf, Quick Settings & Notification Center (`bergabruh/chromeos-shell`)
 | Quick Settings Bubble | Notification Center |
 |---|---|
 | ![ChromeOS Quick Settings](docs/screenshots/quick-settings.png) | ![ChromeOS Notification Center](docs/screenshots/notifications.png) |
@@ -31,7 +31,7 @@ Works on top of a standard Noctalia installation without forking C++ code or mod
 |---|---|
 | `engine/` | Deterministic HCT/Monet compiler (Node.js 24 + TypeScript, 5 schemes: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`). Generates Noctalia Palette Format 2 (`palette.json`), full tokens (`tokens.json`), drop-in profile `90-chromeos.toml`, and blur rules `chromeos-blur.kdl`. |
 | `schema/` & `presets/` | JSON Schema (`chromeos-theme.schema.json`) and built-in ChromeOS presets (`authentic-dark`, `authentic-light`, `vibrant-dark`, `expressive-dark`, `neutral-dark`, `static-blue`). |
-| `plugin/` | Noctalia v5 plugin (`chromeos/shell`, Luau `plugin_api = 51`): Status Area widget (`shelf-status`), Quick Settings popup (`quick-settings`) with `FeatureTile` and dual-stroke `HighlightBorder`, Notification Center (`notifications`), and built-in customizer (`customizer`). |
+| `chromeos-shell/` | Standalone Noctalia v5 plugin (`bergabruh/chromeos-shell`, pure Luau `plugin_api = 52`, zero external dependencies): Status Area widget (`shelf-status`), Quick Settings popup (`quick-settings`) with `FeatureTile` and dual-stroke `HighlightBorder`, Notification Center (`notifications`), live D-Bus service (`notif-watcher`), and built-in HCT Theme Customizer (`customizer`). Ready for Noctalia custom git sources or `noctalia-dev/community-plugins`. |
 | `studio/` | **Native Rust GPUI Visual Studio** (`noctalia-chromeos-studio`, `gpui 0.3.0`): native Wayland app with a local Rust HCT engine, live ChromeOS desktop stage, token/WCAG inspector, and `Validate` / `Apply` actions. |
 | `templates/` | Reference templates: `noctalia/90-chromeos.toml.tmpl`, `niri/chromeos-blur.kdl.tmpl`, and optional GTK4/libadwaita overrides `gtk-qt/chromeos-overrides.css`. |
 | `scripts/` | Safe automation scripts: `sandbox-run.sh` (`/tmp` sandbox), `install.sh` (non-destructive install/uninstall with backups and `--dry-run`), and `verify.sh` (single repository-wide verification entrypoint). |
@@ -49,7 +49,7 @@ Works on top of a standard Noctalia installation without forking C++ code or mod
 
 ## 1. Quick Sandbox Check (No Changes to `~/.config`)
 
-`sandbox-run.sh` spins up an isolated environment in `/tmp` via `NOCTALIA_CONFIG_HOME`, `NOCTALIA_STATE_HOME`, and `NOCTALIA_DATA_HOME`, compiles the selected preset, links `plugin/shell`, and runs `noctalia config validate`, `noctalia plugins lint`, and `niri validate`:
+`sandbox-run.sh` spins up an isolated environment in `/tmp` via `NOCTALIA_CONFIG_HOME`, `NOCTALIA_STATE_HOME`, and `NOCTALIA_DATA_HOME`, compiles the selected preset, links `chromeos-shell/`, and runs `noctalia config validate`, `noctalia plugins lint`, and `niri validate`:
 
 ```bash
 # Validate a preset in /tmp (auto-cleaned on exit)
@@ -99,25 +99,32 @@ cargo run --manifest-path studio/Cargo.toml --release
 
 Once `studio/target/release/noctalia-chromeos-studio` is built, the **Visual Studio** button inside the In-Shell Customizer automatically launches the native GPUI app.
 
-### In-Shell Customizer & Status Area (`chromeos/shell`)
+### In-Shell Customizer & Status Area (`bergabruh/chromeos-shell`)
 
-The bottom Shelf mounts the `chromeos/shell:shelf-status` widget with standard ChromeOS interactions:
-- **Notification counter pill (`[3]`)** → Notification Center (`chromeos/shell:notifications`)
+You can install the standalone plugin directly as a Noctalia Git source without running `install.sh`:
+
+```bash
+noctalia msg plugins source add chromeos git https://github.com/BergaBruh/noctalia-chromeos
+noctalia msg plugins enable bergabruh/chromeos-shell
+```
+
+The bottom Shelf mounts the `bergabruh/chromeos-shell:shelf-status` widget with standard ChromeOS interactions:
+- **Notification counter pill (`[3]`)** → Notification Center (`bergabruh/chromeos-shell:notifications`)
 - **Date pill (`Dec 17`)** → Calendar and large clock (`control-center calendar`)
-- **Status pill (`HH:MM`, Wi-Fi, BT, battery)** → Quick Settings Bubble (`chromeos/shell:quick-settings`)
-- **Right-click on Status Area** → In-Shell Customizer (`chromeos/shell:customizer`)
+- **Status pill (`HH:MM`, Wi-Fi, BT, battery)** → Quick Settings Bubble (`bergabruh/chromeos-shell:quick-settings`)
+- **Right-click on Status Area** → In-Shell Customizer (`bergabruh/chromeos-shell:customizer`)
 
 Panels can also be toggled via IPC (handy for Niri keybindings):
 
 ```bash
 # Built-in quick customizer (seed color, scheme, Light/Dark, blur, Shelf density)
-noctalia msg panel-toggle chromeos/shell:customizer
+noctalia msg panel-toggle bergabruh/chromeos-shell:customizer
 
 # ChromeOS Quick Settings Bubble
-noctalia msg panel-toggle chromeos/shell:quick-settings
+noctalia msg panel-toggle bergabruh/chromeos-shell:quick-settings
 
 # ChromeOS Notification Center
-noctalia msg panel-toggle chromeos/shell:notifications
+noctalia msg panel-toggle bergabruh/chromeos-shell:notifications
 ```
 
 ---
@@ -173,7 +180,7 @@ What it checks:
 1. `bash -n` and `+x` permissions on all scripts in `scripts/`
 2. Reference template validation (`templates/noctalia/90-chromeos.toml.tmpl` via `noctalia config validate`, `templates/niri/chromeos-blur.kdl.tmpl` via `niri validate -c`, and syntax check on `templates/gtk-qt/chromeos-overrides.css`)
 3. `engine/` unit tests (`node --test`) + compilation and `noctalia config validate` for every preset in `presets/*.json`
-4. `noctalia plugins lint plugin/shell`
+4. `noctalia plugins lint chromeos-shell`
 5. `cargo test --manifest-path studio/Cargo.toml` and `cargo check --manifest-path studio/Cargo.toml` (when `cargo` is installed)
 
 Manual CLI commands for the theme engine:
