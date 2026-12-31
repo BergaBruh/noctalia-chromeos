@@ -463,8 +463,8 @@ test("Live config-set sync commands cover OSD, Notification, Panel, Bar, and val
   assert.equal(darkMap.get("shell.panel.border_color"), '"#ffffff14"');
   assert.equal(darkMap.get("shell.panel.border_width"), "1.0");
   assert.equal(darkMap.get("shell.panel.transparency_mode"), '"glass"');
-  assert.equal(darkMap.get("bar.order"), '["chromeos_shelf"]');
-  assert.equal(darkMap.get("bar.chromeos_shelf.end"), '["chromeos_status"]');
+  assert.equal(darkMap.has("bar.order"), false);
+  assert.equal(darkMap.has("bar.chromeos_shelf.end"), false);
   assert.equal(darkMap.get("bar.chromeos_shelf.capsule"), "false");
   assert.equal(darkMap.get("widget.clock.anchor"), "false");
   assert.equal(darkMap.get("widget.taskbar.colorize_icons"), "false");

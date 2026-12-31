@@ -169,11 +169,9 @@ export function buildLiveSyncCommands(
   cmds.push(
     ["msg", "config-set", "shell.panel.border_width", highlightBorderEnabled ? "1.0" : "0.0"],
     ["msg", "config-set", "shell.panel.transparency_mode", JSON.stringify(transparencyMode)],
-    // Shelf bar & widgets
-    ["msg", "config-set", "bar.order", JSON.stringify(["chromeos_shelf"])],
+    // Shelf bar chrome (preserve user's bar.order and widget layout in settings.toml)
     ["msg", "config-set", "bar.chromeos_shelf.border_width", "0.0"],
     ["msg", "config-set", "bar.chromeos_shelf.capsule", "false"],
-    ["msg", "config-set", "bar.chromeos_shelf.end", JSON.stringify(["chromeos_status"])],
     ["msg", "config-set", "widget.taskbar.colorize_icons", "false"],
     ["msg", "config-set", "widget.clock.anchor", "false"],
     ["msg", "config-reload"],
