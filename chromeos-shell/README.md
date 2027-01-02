@@ -1,6 +1,8 @@
 # ChromeOS Shell
 
-A self-contained Noctalia Shell plugin implementing ChromeOS GM3 (Jelly) desktop surfaces in pure Luau: an asymmetric Status Area bar widget, a compact Quick Settings bubble, a stacked Notification Center, and an in-shell Material Color Utilities (HCT) Theme Customizer with WCAG AA terminal palettes.
+**English** | [Русский](README.ru.md)
+
+A self-contained Noctalia Shell plugin implementing ChromeOS GM3 (Jelly) desktop surfaces in pure Luau: an asymmetric Status Area bar widget, a content-sized Quick Settings bubble, a stacked Notification Center, and an in-shell Material Color Utilities (HCT) Theme Customizer with `2021` (Jelly) / `2025` (Expressive) / `2026` (CMF) specs and WCAG AA terminal palettes.
 
 ## Plugin
 
@@ -11,13 +13,14 @@ A self-contained Noctalia Shell plugin implementing ChromeOS GM3 (Jelly) desktop
 
 ## Usage
 
-Enable the plugin in Noctalia Settings (or via CLI):
+Install from the repository Git source and enable the plugin in Noctalia Settings (or via CLI):
 
 ```sh
+noctalia msg plugins source add chromeos git https://github.com/BergaBruh/noctalia-chromeos
 noctalia msg plugins enable bergabruh/chromeos-shell
 ```
 
-Add the `bergabruh/chromeos-shell:shelf-status` widget to any bar (recommended with `capsule = false`). It renders the ChromeOS Status Area:
+Add the `bergabruh/chromeos-shell:shelf-status` widget to any bar (recommended with `capsule = false`; if grouped inside a bar `capsule_group`, use `capsule_thickness = 0.79` with group `padding = 3.0` for concentric 32 px pills). It renders the ChromeOS Status Area:
 
 - **Notification circle**: opens the grouped Notification Center (`notifications`) and shows unread count or Do Not Disturb state.
 - **Date pill**: toggles Noctalia's Calendar panel.
@@ -31,9 +34,20 @@ noctalia msg panel-toggle bergabruh/chromeos-shell:notifications
 noctalia msg panel-toggle bergabruh/chromeos-shell:customizer
 ```
 
-Inside **Quick Settings**, click the icon half of a tile to toggle it immediately, or click the text half to open the corresponding control-center tab (or Packet if installed). Use the sliders for PipeWire volume and per-monitor brightness (internal backlight and optional DDC/CI displays).
+### Quick Settings (`quick-settings`)
 
-Inside **Theme Customizer**, pick a preset or custom seed color (or live Wallpaper source), choose a Material Color Scheme (`tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`), Color Spec (`2021` Jelly, `2025` Expressive, `2026` CMF), Light/Dark mode, and blur/radius parameters, then click **Apply**. The built-in Luau HCT compiler generates a Noctalia Format 2 palette (`ChromeOS.json`) with WCAG AA (>= 4.5:1) ANSI terminal colors and reloads Noctalia without altering your bar layout. When the native `noctalia-chromeos-studio` binary is built or installed, a **Visual Studio** button also appears in the header automatically.
+- Click the icon half of a tile to toggle it immediately, or click the text half to open the corresponding control-center tab (or Packet if installed).
+- Combines **Wi-Fi and Ethernet (LAN)** state with instant Status Area sync.
+- Provides PipeWire **volume** and **per-monitor brightness** sliders (internal backlight plus optional non-blocking DDC/CI sliders for external monitors).
+- Automatically displays a **Quick Share (Packet)** tile when Packet is detected; when absent, the row is omitted and the `height = "content"` bubble shrinks cleanly.
+
+### Theme Customizer (`customizer`)
+
+- Pick a preset or switch **Color Source** between **Seed Hex** and live **Wallpaper**.
+- In **Seed Hex** mode, pick any seed color, Material Color Scheme (`tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`), Color Spec (`2021` Jelly, `2025` Expressive, `2026` CMF), and status harmonization.
+- In **Wallpaper** mode, seed-only controls hide automatically and plugin panels follow Noctalia's live `noctalia.getColor()` wallpaper palette.
+- Clicking **Apply** compiles `palettes/ChromeOS.json` (Format 2 with WCAG AA `>= 4.5:1` ANSI terminal colors), `chromeos-tokens.json`, and `chromeos-theme.json`, syncs `theme.shell_mode = "follow"` and panel blur/border/radius settings, clears any pinned per-wallpaper favorite theme override for the active wallpaper (preserving the bookmark), reloads Noctalia, runs `templates-apply`, and refreshes all sibling panels without modifying your bar layout.
+- When the native `noctalia-chromeos-studio` binary is built or installed, a **Visual Studio** button appears in the header automatically.
 
 ## Settings
 
@@ -59,7 +73,7 @@ noctalia msg plugin bergabruh/chromeos-shell:notif-watcher all sync
 
 ## Notes
 
-- **Zero required external dependencies**: all core UI and HCT theme compilation run in pure Luau with `noctalia msg` fallbacks.
+- **Zero required external dependencies**: all core UI and HCT theme compilation (`~1 ms` warm-started secant solver) run in pure Luau with `noctalia msg` fallbacks.
 - **Optional CLI integrations** (auto-detected via `PATH`, skipped gracefully when absent):
   - `wpctl` for low-latency PipeWire volume reads/writes (falls back to `noctalia msg volume-set`).
   - `brightnessctl` for internal laptop backlight control (falls back to `/sys/class/backlight` and `noctalia msg brightness-set`).
@@ -68,6 +82,7 @@ noctalia msg plugin bergabruh/chromeos-shell:notif-watcher all sync
   - `busctl` (or `dbus-monitor` fallback) inside `notif-watcher` to mirror `org.freedesktop.Notifications.Notify` traffic into plugin data for the live Notification Center.
   - `gdbus` and `packet` (or Flatpak `io.github.nozwock.Packet`) to automatically display an optional Quick Share tile when Packet is installed.
 - **Files written**:
-  - Plugin data directory: `chromeos-theme.json` (draft config), `live_notifications.json` (captured notification history).
+  - Plugin data directory: `chromeos-theme.json` (draft config), `ddc-displays.json` (cached DDC/CI display list), `live_notifications.json` (captured notification history), `notification_state.json`.
   - Noctalia config directory (only when clicking **Apply** in `customizer`): `palettes/ChromeOS.json`, `chromeos-tokens.json`, and `chromeos-theme.json`.
+  - Noctalia state directory (only when clicking **Apply** in `customizer` while the active wallpaper has a pinned favorite theme override): removes only the theme override keys from the active wallpaper's `[[wallpaper.favorite]]` entry in `settings.toml` so global theme changes take effect.
 - **Network access**: none.
