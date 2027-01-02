@@ -59,12 +59,15 @@ local function clonePlain(t)
   return copy
 end
 
-function M.compile(config)
+function M.compile(config, seedOverride)
   local colorCfg = type(config.color) == "table" and config.color or {}
   local matCfg = type(config.material) == "table" and config.material or {}
   local hbCfg = type(matCfg.highlightBorder) == "table" and matCfg.highlightBorder or {}
 
-  local effectiveSeed = Hct.normalizeSeedColor(colorCfg.seedColor or "#669df6")
+  local inputSeed = (type(seedOverride) == "string" and seedOverride ~= "")
+    and seedOverride
+    or (colorCfg.seedColor or "#669df6")
+  local effectiveSeed = Hct.normalizeSeedColor(inputSeed)
   local scheme = colorCfg.scheme or "tonal_spot"
   local specVersion = colorCfg.specVersion or "2021"
   local harmonizeStatus = colorCfg.harmonizeStatus ~= false
@@ -368,8 +371,9 @@ function M.compile(config)
     schemaVersion = 1,
     preset = config.preset or "custom",
     seed = {
-      input = colorCfg.seedColor or "#669df6",
+      input = inputSeed,
       effective = effectiveSeed,
+      source = colorCfg.source or "static",
       scheme = scheme,
       specVersion = specVersion,
     },
@@ -546,113 +550,171 @@ local function resolveStateDir(explicitStateDir)
   return nil
 end
 
+local function extractWallpaperSeed(onResult)
+  local started = noctalia.runAsync({ "noctalia", "msg", "wallpaper-get" }, function(res)
+    if type(res) ~= "table" or res.exitCode ~= 0 then
+      onResult(nil)
+      return
+    end
+    local wpPath = trimStr((res.stdout or ""):match("^([^\r\n]+)") or "")
+    if wpPath == "" then
+      onResult(nil)
+      return
+    end
+    local started2 = noctalia.runAsync({
+      "noctalia", "theme", wpPath, "--scheme", "m3-tonal-spot", "--dark",
+    }, function(res2)
+      if type(res2) ~= "table" or res2.exitCode ~= 0 then
+        onResult(nil)
+        return
+      end
+      local parsed = noctalia.json.decode(res2.stdout or "")
+      if type(parsed) == "table" and type(parsed.source_color) == "string" then
+        local hex = trimStr(parsed.source_color)
+        if hex:match("^#%x%x%x%x%x%x$") then
+          onResult(hex)
+          return
+        end
+      end
+      onResult(nil)
+    end)
+    if started2 == false then
+      onResult(nil)
+    end
+  end)
+  if started == false then
+    onResult(nil)
+  end
+end
+
 -- Writes ChromeOS.json, chromeos-tokens.json, and chromeos-theme.json into
 -- Noctalia's config directory, then syncs palette, theme mode, visual settings,
 -- and app templates via `noctalia msg` without modifying the user's bar layout.
 function M.applyLive(themeCfg, configDir, onDone, stateDir)
-  local compiled = M.compile(themeCfg)
-  local palettesDir = configDir .. "/palettes"
-
-  if not noctalia.mkdirAll(palettesDir) then
-    if onDone then
-      onDone(false, "Could not create " .. palettesDir)
-    end
-    return
-  end
-
-  local files = {
-    { path = palettesDir .. "/ChromeOS.json", data = compiled.palette },
-    { path = configDir .. "/chromeos-tokens.json", data = compiled.tokens },
-    { path = configDir .. "/chromeos-theme.json", data = compiled.resolvedTheme },
-  }
-
-  for _, item in ipairs(files) do
-    local encoded, encErr = noctalia.json.encode(item.data, true)
-    if encoded == nil then
-      if onDone then
-        onDone(false, tostring(encErr or "JSON encode failed"))
-      end
-      return
-    end
-    local ok, writeErr = noctalia.writeFile(item.path, encoded .. "\n")
-    if not ok then
-      if onDone then
-        onDone(false, tostring(writeErr or ("Failed to write " .. item.path)))
-      end
-      return
-    end
-  end
-
   local colorCfg = type(themeCfg.color) == "table" and themeCfg.color or {}
-  local matCfg = type(themeCfg.material) == "table" and themeCfg.material or {}
-  local hbCfg = type(matCfg.highlightBorder) == "table" and matCfg.highlightBorder or {}
-  local geomCfg = type(themeCfg.geometry) == "table" and themeCfg.geometry or {}
+  local specVersion = colorCfg.specVersion or "2021"
+  local needsWallpaperSeed = colorCfg.source == "wallpaper"
+    and (specVersion == "2025" or specVersion == "2026")
 
-  local activeMode = resolveActiveMode(colorCfg.mode)
-  local blurEnabled = resolveEffectiveBlur(themeCfg)
-  local cornerScale = resolveNoctaliaCornerRadiusScale(geomCfg.radiusScale)
-  local hbEnabled = hbCfg.enabled ~= false
-  local panelBorderColor = activeMode == "light" and "#00000014" or "#ffffff14"
-  local transparencyMode = blurEnabled and "glass" or "solid"
+  local function finishApply(extractedWallpaperSeed)
+    local compiled = M.compile(themeCfg, extractedWallpaperSeed)
+    local usedCompiledWallpaper = needsWallpaperSeed and extractedWallpaperSeed ~= nil
+    if needsWallpaperSeed and not usedCompiledWallpaper then
+      compiled.tokens.seed.wallpaperNativeFallback = true
+    end
 
-  local wallpaperSchemeMap = {
-    tonal_spot = "m3-tonal-spot",
-    vibrant = "vibrant",
-    neutral = "m3-monochrome",
-    expressive = "m3-rainbow",
-    static = "m3-tonal-spot",
-  }
-
-  local schemeCmd
-  if colorCfg.source == "wallpaper" then
-    local wpScheme = wallpaperSchemeMap[colorCfg.scheme or "tonal_spot"] or "m3-tonal-spot"
-    schemeCmd = { "noctalia", "msg", "color-scheme-set", "wallpaper", wpScheme }
-  else
-    schemeCmd = { "noctalia", "msg", "color-scheme-set", "custom", "ChromeOS" }
-  end
-
-  -- Phase 1: persist all settings via `noctalia msg` first.
-  local persistCommands = {
-    { "noctalia", "msg", "config-set", "theme.shell_mode", '"follow"' },
-    { "noctalia", "msg", "config-set", "shell.corner_radius_scale", formatTomlFloat(cornerScale) },
-    { "noctalia", "msg", "config-set", "shell.panel.borders", hbEnabled and "true" or "false" },
-  }
-  if hbEnabled then
-    table.insert(persistCommands, {
-      "noctalia", "msg", "config-set", "shell.panel.border_color", string.format('"%s"', panelBorderColor),
-    })
-  end
-  table.insert(persistCommands, {
-    "noctalia", "msg", "config-set", "shell.panel.border_width", hbEnabled and "1.0" or "0.0",
-  })
-  table.insert(persistCommands, {
-    "noctalia", "msg", "config-set", "shell.panel.transparency_mode", string.format('"%s"', transparencyMode),
-  })
-  table.insert(persistCommands, schemeCmd)
-  table.insert(persistCommands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
-
-  -- Phase 2 (after Noctalia finishes writing settings.toml): strip any pinned
-  -- per-wallpaper favorite theme override so it can't shadow [theme], then reload
-  -- Noctalia + regenerate templates + refresh plugin panels.
-  local resolvedStateDir = resolveStateDir(stateDir)
-  local reloadCommands = {
-    { "noctalia", "msg", "config-reload" },
-    { "noctalia", "msg", "templates-apply" },
-    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:shelf-status", "all", "refresh" },
-    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:quick-settings", "all", "refresh" },
-    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:notifications", "all", "refresh" },
-  }
-
-  runQueue(persistCommands, 1, function(ok, err)
-    if not ok then
+    local palettesDir = configDir .. "/palettes"
+    if not noctalia.mkdirAll(palettesDir) then
       if onDone then
-        onDone(false, err)
+        onDone(false, "Could not create " .. palettesDir)
       end
       return
     end
-    clearActiveWallpaperFavoriteTheme(resolvedStateDir)
-    runQueue(reloadCommands, 1, onDone)
-  end)
+
+    local files = {
+      { path = palettesDir .. "/ChromeOS.json", data = compiled.palette },
+      { path = configDir .. "/chromeos-tokens.json", data = compiled.tokens },
+      { path = configDir .. "/chromeos-theme.json", data = compiled.resolvedTheme },
+    }
+
+    for _, item in ipairs(files) do
+      local encoded, encErr = noctalia.json.encode(item.data, true)
+      if encoded == nil then
+        if onDone then
+          onDone(false, tostring(encErr or "JSON encode failed"))
+        end
+        return
+      end
+      local ok, writeErr = noctalia.writeFile(item.path, encoded .. "\n")
+      if not ok then
+        if onDone then
+          onDone(false, tostring(writeErr or ("Failed to write " .. item.path)))
+        end
+        return
+      end
+    end
+
+    local matCfg = type(themeCfg.material) == "table" and themeCfg.material or {}
+    local hbCfg = type(matCfg.highlightBorder) == "table" and matCfg.highlightBorder or {}
+    local geomCfg = type(themeCfg.geometry) == "table" and themeCfg.geometry or {}
+
+    local activeMode = resolveActiveMode(colorCfg.mode)
+    local blurEnabled = resolveEffectiveBlur(themeCfg)
+    local cornerScale = resolveNoctaliaCornerRadiusScale(geomCfg.radiusScale)
+    local hbEnabled = hbCfg.enabled ~= false
+    local panelBorderColor = activeMode == "light" and "#00000014" or "#ffffff14"
+    local transparencyMode = blurEnabled and "glass" or "solid"
+
+    local wallpaperSchemeMap = {
+      tonal_spot = "m3-tonal-spot",
+      vibrant = "vibrant",
+      neutral = "m3-monochrome",
+      expressive = "m3-rainbow",
+      static = "m3-tonal-spot",
+    }
+
+    local schemeCmd
+    if colorCfg.source == "wallpaper" and not usedCompiledWallpaper then
+      local wpScheme = wallpaperSchemeMap[colorCfg.scheme or "tonal_spot"] or "m3-tonal-spot"
+      schemeCmd = { "noctalia", "msg", "color-scheme-set", "wallpaper", wpScheme }
+    else
+      schemeCmd = { "noctalia", "msg", "color-scheme-set", "custom", "ChromeOS" }
+    end
+
+    -- Phase 1: persist all settings via `noctalia msg` first.
+    local persistCommands = {
+      { "noctalia", "msg", "config-set", "theme.shell_mode", '"follow"' },
+      { "noctalia", "msg", "config-set", "shell.corner_radius_scale", formatTomlFloat(cornerScale) },
+      { "noctalia", "msg", "config-set", "shell.panel.borders", hbEnabled and "true" or "false" },
+    }
+    if hbEnabled then
+      table.insert(persistCommands, {
+        "noctalia", "msg", "config-set", "shell.panel.border_color", string.format('"%s"', panelBorderColor),
+      })
+    end
+    table.insert(persistCommands, {
+      "noctalia", "msg", "config-set", "shell.panel.border_width", hbEnabled and "1.0" or "0.0",
+    })
+    table.insert(persistCommands, {
+      "noctalia", "msg", "config-set", "shell.panel.transparency_mode", string.format('"%s"', transparencyMode),
+    })
+    table.insert(persistCommands, schemeCmd)
+    table.insert(persistCommands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
+
+    -- Phase 2 (after Noctalia finishes writing settings.toml): strip any pinned
+    -- per-wallpaper favorite theme override so it can't shadow [theme], then reload
+    -- Noctalia + regenerate templates + refresh plugin panels.
+    local resolvedStateDir = resolveStateDir(stateDir)
+    local reloadCommands = {
+      { "noctalia", "msg", "config-reload" },
+      { "noctalia", "msg", "templates-apply" },
+      { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:shelf-status", "all", "refresh" },
+      { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:quick-settings", "all", "refresh" },
+      { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:notifications", "all", "refresh" },
+    }
+
+    runQueue(persistCommands, 1, function(ok, err)
+      if not ok then
+        if onDone then
+          onDone(false, err)
+        end
+        return
+      end
+      clearActiveWallpaperFavoriteTheme(resolvedStateDir)
+      runQueue(reloadCommands, 1, onDone)
+    end)
+  end
+
+  if needsWallpaperSeed then
+    extractWallpaperSeed(function(extractedSeed)
+      local ok, err = pcall(finishApply, extractedSeed)
+      if not ok and onDone then
+        onDone(false, tostring(err))
+      end
+    end)
+  else
+    finishApply(nil)
+  end
 end
 
 return M

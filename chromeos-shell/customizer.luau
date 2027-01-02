@@ -235,6 +235,7 @@ render = function()
 
   -- Section 2: Color & Monet (HCT)
   local isWallpaperSource = draft.color.source == "wallpaper"
+  local activeSpec = draft.color.specVersion or "2021"
   local colorChildren = {
     ui.row({ gap = 6, align = "center" }, {
       ui.label({
@@ -300,40 +301,49 @@ render = function()
         end,
       }),
     }),
-  }
-
-  if isWallpaperSource then
-    table.insert(colorChildren, ui.label({
-      key = "wallpaper-source-hint",
-      text = noctalia.tr("customizer.wallpaper_source_hint"),
-      fontSize = 11,
-      color = tokens.onSurfaceVariant,
-      maxLines = 2,
-    }))
-  else
-    table.insert(colorChildren, ui.row({ gap = 6, align = "center" }, {
+    ui.row({ gap = 6, align = "center" }, {
       ui.label({
         text = noctalia.tr("customizer.spec_version"),
         fontSize = 12,
         color = tokens.onSurfaceVariant,
         width = 86,
       }),
-      pillChip(tokens, draft, "spec-2021", "2021 (Jelly)", (draft.color.specVersion or "2021") == "2021", function()
+      pillChip(tokens, draft, "spec-2021", "2021 (Jelly)", activeSpec == "2021", function()
         draft.color.specVersion = "2021"
         draft.preset = "custom"
         render()
       end),
-      pillChip(tokens, draft, "spec-2025", "2025 (Expr)", draft.color.specVersion == "2025", function()
+      pillChip(tokens, draft, "spec-2025", "2025 (Expr)", activeSpec == "2025", function()
         draft.color.specVersion = "2025"
         draft.preset = "custom"
         render()
       end),
-      pillChip(tokens, draft, "spec-2026", "2026 (CMF)", draft.color.specVersion == "2026", function()
+      pillChip(tokens, draft, "spec-2026", "2026 (CMF)", activeSpec == "2026", function()
         draft.color.specVersion = "2026"
         draft.preset = "custom"
         render()
       end),
+    }),
+  }
+
+  if isWallpaperSource then
+    table.insert(colorChildren, ui.label({
+      key = "wallpaper-source-hint",
+      text = activeSpec == "2021"
+        and noctalia.tr("customizer.wallpaper_source_hint")
+        or noctalia.tr("customizer.wallpaper_spec_hint"),
+      fontSize = 11,
+      color = tokens.onSurfaceVariant,
+      maxLines = 3,
     }))
+    if activeSpec ~= "2021" then
+      table.insert(colorChildren, toggleRow(tokens, "toggle-harmonize", noctalia.tr("customizer.harmonize"), draft.color.harmonizeStatus, function(v)
+        draft.color.harmonizeStatus = v
+        draft.preset = "custom"
+        render()
+      end))
+    end
+  else
     table.insert(colorChildren, ui.row({ gap = 8, align = "center" }, {
       ui.box({
         width = 20,
@@ -569,13 +579,26 @@ render = function()
         paddingH = 12,
         gap = 8,
         align = "center",
-        fill = seedHex,
+        fill = isWallpaperSource and tokens.systemPrimaryContainer or seedHex,
         radius = previewTileRadius,
       }, {
-        ui.glyph({ name = "wifi", size = 18, color = "#001b3e" }),
+        ui.glyph({
+          name = "wifi",
+          size = 18,
+          color = isWallpaperSource and tokens.systemOnPrimaryContainer or "#001b3e",
+        }),
         ui.column({ gap = 1 }, {
-          ui.label({ text = "Wi-Fi", fontSize = 12, fontWeight = "medium", color = "#001b3e" }),
-          ui.label({ text = draft.color.scheme, fontSize = 10, color = "#001b3e" }),
+          ui.label({
+            text = "Wi-Fi",
+            fontSize = 12,
+            fontWeight = "medium",
+            color = isWallpaperSource and tokens.systemOnPrimaryContainer or "#001b3e",
+          }),
+          ui.label({
+            text = draft.color.scheme .. " · " .. activeSpec,
+            fontSize = 10,
+            color = isWallpaperSource and tokens.systemOnPrimaryContainer or "#001b3e",
+          }),
         }),
       }),
       ui.row({

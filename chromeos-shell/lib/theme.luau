@@ -382,14 +382,19 @@ end
 -- so slider drags and rapid UI updates avoid synchronous disk reads + JSON decoding.
 function M.resolveTokens(themeCfg)
   local cfg = themeCfg or M.loadThemeConfig()
-  local isWallpaper = type(cfg.color) == "table" and cfg.color.source == "wallpaper"
+  local colorCfg = type(cfg.color) == "table" and cfg.color or {}
+  local isWallpaper = colorCfg.source == "wallpaper"
+  local specVersion = colorCfg.specVersion or "2021"
+  -- Wallpaper + 2021 delegates palette generation to Noctalia's native wallpaper engine.
+  -- Seed Hex and Wallpaper + 2025/2026 compile ChromeOS HCT palettes into chromeos-tokens.json.
+  local useNativeWallpaper = isWallpaper and specVersion ~= "2025" and specVersion ~= "2026"
   local isDark = noctalia.isDarkMode()
   local modeKey = isDark and "dark" or "light"
   local livePrimary = safeGetColor("primary")
 
   local tokensPath = nil
   local tokensMtime = -1
-  if not isWallpaper then
+  if not useNativeWallpaper then
     for _, dir in ipairs(M.configDirCandidates()) do
       local candidate = dir .. "/chromeos-tokens.json"
       local mt = fileMtime(candidate)
@@ -403,7 +408,7 @@ function M.resolveTokens(themeCfg)
 
   if themeCfg == nil
     and _tokensCache.value ~= nil
-    and _tokensCache.isWallpaper == isWallpaper
+    and _tokensCache.useNativeWallpaper == useNativeWallpaper
     and _tokensCache.tokensPath == tokensPath
     and _tokensCache.tokensMtime == tokensMtime
     and _tokensCache.cfgMtime == _cfgCache.mtime
@@ -485,13 +490,17 @@ function M.resolveTokens(themeCfg)
     base.systemOnErrorContainer = liveOnError
   end
 
-  -- Layer exact compiled ChromeOS tokens only when using a static seed palette.
-  -- In wallpaper mode, keep Noctalia's live noctalia.getColor() palette intact.
-  if not isWallpaper and tokensPath ~= nil then
+  -- Layer compiled ChromeOS tokens for Seed Hex and Wallpaper + 2025/2026 (CMF/Expressive).
+  -- In native Wallpaper + 2021 mode (or fallback), keep Noctalia's live noctalia.getColor() palette intact.
+  if not useNativeWallpaper and tokensPath ~= nil then
     local raw = noctalia.readFile(tokensPath)
     if raw ~= nil and raw ~= "" then
       local parsed = noctalia.json.decode(raw)
-      if type(parsed) == "table" then
+      local fellBackToNative = isWallpaper
+        and type(parsed) == "table"
+        and type(parsed.seed) == "table"
+        and parsed.seed.wallpaperNativeFallback == true
+      if type(parsed) == "table" and not fellBackToNative then
         local cros = parsed.chromeos
         if type(cros) == "table" and type(cros[modeKey]) == "table" then
           local modeBlock = cros[modeKey]
@@ -531,7 +540,7 @@ function M.resolveTokens(themeCfg)
   base.isDark = isDark
 
   if themeCfg == nil then
-    _tokensCache.isWallpaper = isWallpaper
+    _tokensCache.useNativeWallpaper = useNativeWallpaper
     _tokensCache.tokensPath = tokensPath
     _tokensCache.tokensMtime = tokensMtime
     _tokensCache.cfgMtime = _cfgCache.mtime
