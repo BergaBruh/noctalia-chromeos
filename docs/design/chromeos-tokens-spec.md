@@ -76,6 +76,16 @@ ChromeOS generates all dynamic UI colors from a single tuple **`ColorPaletteSeed
 6. **Compositing Rule (`blend(fg @ alpha, bg)`)**:
    - Uses standard sRGB Porter-Duff source-over (`round(fg * a + bg * (1 - a))`, matching Chromium `color_utils::AlphaBlend`).
 
+#### Color Spec Versions (`color.specVersion`: `"2021"` | `"2025"` | `"2026"`)
+
+In addition to the baseline ChromeOS GM3/Jelly specification (`"2021"`), the HCT compiler (TypeScript `engine/`, Rust `studio/`, and Luau `chromeos-shell/`) supports Material 3 Expressive (`"2025"`) and Material Color Utilities 2026 CMF (`"2026"`, modeled on upstream `color_spec_2026.ts` and `scheme_cmf.ts`):
+
+| Spec Version | Label | Core Palette Generation | Surface Base & Elevation (`surface` → `surface5`) | Containers & Content Contrast |
+|---|---|---|---|---|
+| **`2021`** *(default)* | `2021 (Jelly)` | Exact Chromium `palette_factory.cc` chroma constants (`tonal_spot`: P40 / S16 / T24 / N6 / NV8; `error`: `(25°, 84)`). | Light `N99`, Dark `N10`; `surface1..5` blended with `primary` (`40`/`80`) at `5 / 8 / 11 / 12 / 14%`. | `primaryContainer`: Light `P90`, Dark `blend(P30 @ 8%, S30)`; `systemPrimaryContainer`: `P80`; `onSurface`: `N10`/`N90`; `appBase`: `N99`/`N8`. |
+| **`2025`** | `2025 (Expressive)` | Boosted Expressive chroma (`tonal_spot`: P48 / S20 / T30 / N8 / NV12; `vibrant`/`expressive`: S32 / T40 / N12 / NV16; `neutral`/`static`: P`+4` / S10 / T20 / N4 / NV4). | Light `N96`, Dark `N6`; stronger `primary` surface tint (`9/14/20/23/26%` Light, `7/11/16/19/22%` Dark). | `primaryContainer`: Light `P80`, Dark `P30`; `systemPrimaryContainer`: Light `P70`, Dark `P80`; `systemOnBase`: `NV92 @ 65%` / `NV24 @ 60%` (opaque `NV88`/`NV22`). |
+| **`2026`** | `2026 (CMF)` | Seed-chroma-preserving CMF palettes (`tonal_spot`: P=`C_seed`, S=`0.5×`, T=`0.75×`, N=`0.2×`, NV=`0.34×` [= `0.2 × 1.7×`]; other schemes scale from `C_seed` with floor/ceiling bounds) + `SchemeCmf.getErrorHue(H_p, H_t)` with `C_err = max(C_seed, 50)`. | Exact `ColorSpecDelegateImpl2026` ramp: `surface` Light `N98` / Dark `N4`; `surface1..5` at tones `96/94/92/90/87` (Light) and `6/9/12/15/18` (Dark) with progressive neutral chroma scaling `1.25× → 1.40× → 1.50× → 1.70× → 1.70×`. | `primaryContainer`: Light `P82`, Dark `P35`; `systemPrimaryContainer`: Light `P72`, Dark `P82`; higher-contrast `onPrimary` (`P100`/`P15`), `onPrimaryContainer` (`P10`/`P95`), `onSurface` (`NV12`/`NV95`), `systemOnBase` (`NV94 @ 70%`/`NV20 @ 65%`, opaque `NV90`/`NV18`), `appBase` (`N98`/`N4`). |
+
 ---
 
 ### 1.2. Complete `cros.ref.*` -> `cros.sys.*` Mapping Table
@@ -528,6 +538,7 @@ Both the **Noctalia v5.6.0 compiler/Luau plugin runtime** and the **Visual Edito
 | | `color.source` | Segmented Toggle | `wallpaper`, `static` | `static` |
 | | `color.seedColor` | Color Picker + 6 ChromeOS Swatches | Hex `#RRGGBB` (`#669df6`, `#12b5cb`, `#34a853`, `#fbbc04`, `#ee675c`, `#a142f4`) | `#669df6` |
 | | `color.scheme` | 5-Option Pill Picker | `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static` | `tonal_spot` |
+| | `color.specVersion` | 3-Option Pill Picker | `2021` (`Jelly`), `2025` (`Expressive`), `2026` (`CMF`) | `2021` |
 | | `color.harmonizeStatus` | Switch | `true` / `false` | `true` |
 | **Material & Blur** | `material.blurEnabled` | Switch | `true` / `false` *(auto-switches `system-base-elevated` <-> `-opaque`)* | `true` |
 | | `material.blurSigma` | Slider | `0` .. `60` px (step `2`) | `30` |
@@ -606,6 +617,11 @@ The Visual Editor must render an interactive **mini desktop preview** over a sel
           "type": "string",
           "enum": ["tonal_spot", "vibrant", "neutral", "expressive", "static"],
           "default": "tonal_spot"
+        },
+        "specVersion": {
+          "type": "string",
+          "enum": ["2021", "2025", "2026"],
+          "default": "2021"
         },
         "harmonizeStatus": { "type": "boolean", "default": true }
       }
@@ -735,6 +751,7 @@ The Visual Editor must render an interactive **mini desktop preview** over a sel
     "source": "static",
     "seedColor": "#669df6",
     "scheme": "tonal_spot",
+    "specVersion": "2021",
     "harmonizeStatus": true
   },
   "material": {

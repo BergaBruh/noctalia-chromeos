@@ -33,7 +33,7 @@ noctalia msg panel-toggle bergabruh/chromeos-shell:customizer
 
 Inside **Quick Settings**, click the icon half of a tile to toggle it immediately, or click the text half to open the corresponding control-center tab (or Packet if installed). Use the sliders for PipeWire volume and per-monitor brightness (internal backlight and optional DDC/CI displays).
 
-Inside **Theme Customizer**, pick a preset or custom seed color, choose a Material Color Scheme (`tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`), Light/Dark mode, and blur/radius parameters, then click **Apply**. The built-in Luau HCT compiler generates a Noctalia Format 2 palette (`ChromeOS.json`) with WCAG AA (>= 4.5:1) ANSI terminal colors and reloads Noctalia without altering your bar layout.
+Inside **Theme Customizer**, pick a preset or custom seed color (or live Wallpaper source), choose a Material Color Scheme (`tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`), Color Spec (`2021` Jelly, `2025` Expressive, `2026` CMF), Light/Dark mode, and blur/radius parameters, then click **Apply**. The built-in Luau HCT compiler generates a Noctalia Format 2 palette (`ChromeOS.json`) with WCAG AA (>= 4.5:1) ANSI terminal colors and reloads Noctalia without altering your bar layout. When the native `noctalia-chromeos-studio` binary is built or installed, a **Visual Studio** button also appears in the header automatically.
 
 ## Settings
 

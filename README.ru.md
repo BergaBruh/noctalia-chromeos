@@ -29,7 +29,7 @@
 
 | Директория | Назначение |
 |---|---|
-| `engine/` | Детерминированный HCT/Monet-компилятор (Node.js 24 + TypeScript, 5 схем: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`). Генерирует Noctalia Palette Format 2 (`palette.json`), полные токены (`tokens.json`), drop-in профиль `90-chromeos.toml` и правила размытия `chromeos-blur.kdl`. |
+| `engine/` | Детерминированный HCT/Monet-компилятор (Node.js 24 + TypeScript, 5 схем: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`; Color Spec: `2021` Jelly, `2025` Expressive, `2026` CMF). Генерирует Noctalia Palette Format 2 (`palette.json`), полные токены (`tokens.json`), drop-in профиль `90-chromeos.toml` и правила размытия `chromeos-blur.kdl`. |
 | `schema/` & `presets/` | JSON Schema (`chromeos-theme.schema.json`) и готовые пресеты ChromeOS (`authentic-dark`, `authentic-light`, `vibrant-dark`, `expressive-dark`, `neutral-dark`, `static-blue`). |
 | `chromeos-shell/` | Самодостаточный плагин Noctalia v5 (`bergabruh/chromeos-shell`, чистый Luau `plugin_api = 52`, без внешних зависимостей): виджет Status Area (`shelf-status`), всплывающее окно Quick Settings (`quick-settings`) с `FeatureTile` и dual-stroke `HighlightBorder`, центр уведомлений (`notifications`), D-Bus сервис (`notif-watcher`) и встроенный HCT-кастомайзер (`customizer`). Готов для подключения как Git-источник Noctalia или публикации в `noctalia-dev/community-plugins`. |
 | `studio/` | **Native Rust GPUI Visual Studio** (`noctalia-chromeos-studio`, `gpui 0.3.0`): нативное Wayland-приложение с локальным HCT-движком на Rust, живой сценой рабочего стола ChromeOS, инспектором токенов/WCAG и кнопками `Validate` / `Apply`. |
@@ -117,7 +117,7 @@ noctalia msg plugins enable bergabruh/chromeos-shell
 Панели также можно открывать по IPC (удобно повесить на хоткеи в Niri):
 
 ```bash
-# Встроенный быстрый кастомайзер (seed-цвет, схема, Light/Dark, blur, плотность Shelf)
+# Встроенный быстрый кастомайзер (seed-цвет, схема, Color Spec 2021/2025/2026, Light/Dark, blur, плотность Shelf)
 noctalia msg panel-toggle bergabruh/chromeos-shell:customizer
 
 # ChromeOS Quick Settings Bubble
