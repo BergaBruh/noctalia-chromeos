@@ -31,7 +31,7 @@ Works on top of a standard Noctalia installation without forking C++ code or mod
 |---|---|
 | `engine/` | Deterministic HCT/Monet compiler (Node.js 24 + TypeScript, 5 schemes: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`; Color Specs: `2021` Jelly, `2025` Expressive, `2026` CMF). Generates Noctalia Palette Format 2 (`palette.json`) with WCAG AA (`>= 4.5:1`) ANSI terminal colors, full tokens (`tokens.json`), drop-in profile `90-chromeos.toml`, and Niri blur rules `chromeos-blur.kdl`. |
 | `schema/` & `presets/` | JSON Schema (`chromeos-theme.schema.json`) and built-in ChromeOS presets (`authentic-dark`, `authentic-light`, `vibrant-dark`, `expressive-dark`, `neutral-dark`, `static-blue`). |
-| `chromeos-shell/` | Standalone Noctalia v5 plugin (`bergabruh/chromeos-shell`, pure Luau `plugin_api = 52`, zero required external dependencies; [Plugin README](chromeos-shell/README.md) · [RU](chromeos-shell/README.ru.md)): Status Area widget (`shelf-status`), content-sized Quick Settings bubble (`quick-settings`) with `FeatureTile`s, combined Wi-Fi/LAN tile, per-monitor DDC/CI brightness, optional Packet (Quick Share) tile, and dual-stroke `HighlightBorder`, grouped Notification Center (`notifications`), live D-Bus service (`notif-watcher`), and built-in HCT Theme Customizer (`customizer`). Ready for Noctalia custom git sources or `noctalia-dev/community-plugins`. |
+| `chromeos-shell/` | Standalone Noctalia v5 plugin (`bergabruh/chromeos-shell`, pure Luau `plugin_api = 52`, zero required external dependencies; [Plugin README](chromeos-shell/README.md)): Status Area widget (`shelf-status`), content-sized Quick Settings bubble (`quick-settings`) with `FeatureTile`s, combined Wi-Fi/LAN tile, per-monitor DDC/CI brightness, optional Packet (Quick Share) tile, and dual-stroke `HighlightBorder`, grouped Notification Center (`notifications`), live D-Bus service (`notif-watcher`), and built-in HCT Theme Customizer (`customizer`). Ready for Noctalia custom git sources or `noctalia-dev/community-plugins`. |
 | `studio/` | **Native Rust GPUI Visual Studio** (`noctalia-chromeos-studio`, `gpui 0.3.0`): native Wayland app with a local Rust HCT engine (`2021`/`2025`/`2026` CMF), live ChromeOS desktop stage, token/WCAG inspector, and `Validate` / `Apply` actions. |
 | `templates/` | Reference templates: `noctalia/90-chromeos.toml.tmpl`, `niri/chromeos-blur.kdl.tmpl`, and optional GTK4/libadwaita overrides `gtk-qt/chromeos-overrides.css`. |
 | `scripts/` | Safe automation scripts: `sandbox-run.sh` (`/tmp` sandbox), `install.sh` (non-destructive install/uninstall with backups and `--dry-run`), and `verify.sh` (single repository-wide verification entrypoint). |
@@ -101,7 +101,7 @@ Once `studio/target/release/noctalia-chromeos-studio` is built (or installed in 
 
 ### In-Shell Customizer, Quick Settings & Status Area (`bergabruh/chromeos-shell`)
 
-You can install the standalone plugin directly as a Noctalia Git source without running `install.sh` (see [chromeos-shell/README.md](chromeos-shell/README.md) · [Русский](chromeos-shell/README.ru.md)):
+You can install the standalone plugin directly as a Noctalia Git source without running `install.sh` (see [chromeos-shell/README.md](chromeos-shell/README.md)):
 
 ```bash
 noctalia msg plugins source add chromeos git https://github.com/BergaBruh/noctalia-chromeos

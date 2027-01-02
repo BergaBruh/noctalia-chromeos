@@ -31,7 +31,7 @@
 |---|---|
 | `engine/` | Детерминированный HCT/Monet-компилятор (Node.js 24 + TypeScript, 5 схем: `tonal_spot`, `vibrant`, `neutral`, `expressive`, `static`; Color Spec: `2021` Jelly, `2025` Expressive, `2026` CMF). Генерирует Noctalia Palette Format 2 (`palette.json`) с WCAG AA (`>= 4.5:1`) цветами терминала, полные токены (`tokens.json`), drop-in профиль `90-chromeos.toml` и правила размытия для Niri `chromeos-blur.kdl`. |
 | `schema/` & `presets/` | JSON Schema (`chromeos-theme.schema.json`) и готовые пресеты ChromeOS (`authentic-dark`, `authentic-light`, `vibrant-dark`, `expressive-dark`, `neutral-dark`, `static-blue`). |
-| `chromeos-shell/` | Самодостаточный плагин Noctalia v5 (`bergabruh/chromeos-shell`, чистый Luau `plugin_api = 52`, без обязательных внешних зависимостей; [README плагина](chromeos-shell/README.ru.md) · [EN](chromeos-shell/README.md)): виджет Status Area (`shelf-status`), компактная панель Quick Settings (`quick-settings`) с `FeatureTile`, объединённой плиткой Wi-Fi/LAN, DDC/CI-яркостью по мониторам, опциональной плиткой Packet (Quick Share) и dual-stroke `HighlightBorder`, центр уведомлений (`notifications`), D-Bus сервис (`notif-watcher`) и встроенный HCT-кастомайзер (`customizer`). Готов для подключения как Git-источник Noctalia или публикации в `noctalia-dev/community-plugins`. |
+| `chromeos-shell/` | Самодостаточный плагин Noctalia v5 (`bergabruh/chromeos-shell`, чистый Luau `plugin_api = 52`, без обязательных внешних зависимостей; [README плагина](chromeos-shell/README.md)): виджет Status Area (`shelf-status`), компактная панель Quick Settings (`quick-settings`) с `FeatureTile`, объединённой плиткой Wi-Fi/LAN, DDC/CI-яркостью по мониторам, опциональной плиткой Packet (Quick Share) и dual-stroke `HighlightBorder`, центр уведомлений (`notifications`), D-Bus сервис (`notif-watcher`) и встроенный HCT-кастомайзер (`customizer`). Готов для подключения как Git-источник Noctalia или публикации в `noctalia-dev/community-plugins`. |
 | `studio/` | **Native Rust GPUI Visual Studio** (`noctalia-chromeos-studio`, `gpui 0.3.0`): нативное Wayland-приложение с локальным HCT-движком на Rust (`2021`/`2025`/`2026` CMF), живой сценой рабочего стола ChromeOS, инспектором токенов/WCAG и кнопками `Validate` / `Apply`. |
 | `templates/` | Справочные шаблоны: `noctalia/90-chromeos.toml.tmpl`, `niri/chromeos-blur.kdl.tmpl` и опциональные GTK4/libadwaita-стили `gtk-qt/chromeos-overrides.css`. |
 | `scripts/` | Безопасные скрипты: `sandbox-run.sh` (песочница в `/tmp`), `install.sh` (установка/удаление с бэкапами и `--dry-run`), `verify.sh` (единая проверка всего репозитория). |
@@ -101,7 +101,7 @@ cargo run --manifest-path studio/Cargo.toml --release
 
 ### Встроенный кастомайзер, Quick Settings и Status Area (`bergabruh/chromeos-shell`)
 
-Самодостаточный плагин можно установить напрямую как Git-источник Noctalia без запуска `install.sh` (подробнее в [chromeos-shell/README.ru.md](chromeos-shell/README.ru.md) · [English](chromeos-shell/README.md)):
+Самодостаточный плагин можно установить напрямую как Git-источник Noctalia без запуска `install.sh` (подробнее в [chromeos-shell/README.md](chromeos-shell/README.md)):
 
 ```bash
 noctalia msg plugins source add chromeos git https://github.com/BergaBruh/noctalia-chromeos

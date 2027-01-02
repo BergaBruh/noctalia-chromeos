@@ -1,7 +1,5 @@
 # ChromeOS Shell
 
-**English** | [Русский](README.ru.md)
-
 A self-contained Noctalia Shell plugin implementing ChromeOS GM3 (Jelly) desktop surfaces in pure Luau: an asymmetric Status Area bar widget, a content-sized Quick Settings bubble, a stacked Notification Center, and an in-shell Material Color Utilities (HCT) Theme Customizer with `2021` (Jelly) / `2025` (Expressive) / `2026` (CMF) specs and WCAG AA terminal palettes.
 
 ## Plugin
