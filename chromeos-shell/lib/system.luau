@@ -29,7 +29,7 @@ function M.applyTheme(themeCfg, onDone)
     end
   end
   Theme.saveDraftThemeConfig(themeCfg)
-  local ok, err = pcall(Compiler.applyLive, themeCfg, Theme.configDir(), finish)
+  local ok, err = pcall(Compiler.applyLive, themeCfg, Theme.configDir(), finish, Theme.stateDir())
   if not ok then
     finish(false, tostring(err))
   end

@@ -410,10 +410,128 @@ local function runQueue(commands, index, onDone)
   end
 end
 
+local FAVORITE_THEME_KEYS = {
+  palette_source = true,
+  wallpaper_scheme = true,
+  builtin_palette = true,
+  community_palette = true,
+  custom_palette = true,
+  theme_mode = true,
+}
+
+local function trimStr(s)
+  if type(s) ~= "string" then
+    return ""
+  end
+  return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function parseTomlPathValue(line)
+  local val = line:match('^%s*path%s*=%s*"([^"]+)"')
+  if val ~= nil then
+    return val
+  end
+  return line:match("^%s*path%s*=%s*'([^']+)'")
+end
+
+-- Mirrors Noctalia's "Use global theme" action for the currently active wallpaper:
+-- keeps the [[wallpaper.favorite]] bookmark (`path = ...`) intact while stripping
+-- pinned per-favorite theme overrides that otherwise block `color-scheme-set` / `theme-mode-set`.
+local function clearActiveWallpaperFavoriteTheme(stateDir)
+  if type(stateDir) ~= "string" or stateDir == "" then
+    return false
+  end
+  local settingsPath = stateDir .. "/settings.toml"
+  local raw = noctalia.readFile(settingsPath)
+  if type(raw) ~= "string" or raw == "" then
+    return false
+  end
+
+  local lines = {}
+  for line in (raw .. "\n"):gmatch("([^\n]*)\n") do
+    table.insert(lines, line)
+  end
+  if #lines > 0 and lines[#lines] == "" and raw:sub(-1) == "\n" then
+    table.remove(lines)
+  end
+
+  local activePaths = {}
+  local section = ""
+  for _, line in ipairs(lines) do
+    local t = trimStr(line)
+    if t:sub(1, 1) == "[" then
+      section = t
+    elseif section == "[wallpaper.default]"
+      or section == "[wallpaper.last]"
+      or section:match("^%[wallpaper%.monitors?%..+%]$") ~= nil
+    then
+      local p = parseTomlPathValue(line)
+      if p ~= nil and p ~= "" then
+        activePaths[p] = true
+      end
+    end
+  end
+
+  if next(activePaths) == nil then
+    return false
+  end
+
+  -- Split file into top-level preamble + TOML section blocks
+  local blocks = {}
+  local current = { header = "", lines = {} }
+  for _, line in ipairs(lines) do
+    local t = trimStr(line)
+    if t:sub(1, 1) == "[" then
+      table.insert(blocks, current)
+      current = { header = t, lines = { line } }
+    else
+      table.insert(current.lines, line)
+    end
+  end
+  table.insert(blocks, current)
+
+  local changed = false
+  local outLines = {}
+  for _, blk in ipairs(blocks) do
+    local stripTheme = false
+    if blk.header == "[[wallpaper.favorite]]" then
+      for _, line in ipairs(blk.lines) do
+        local p = parseTomlPathValue(line)
+        if p ~= nil and activePaths[p] then
+          stripTheme = true
+          break
+        end
+      end
+    end
+
+    if stripTheme then
+      for _, line in ipairs(blk.lines) do
+        local key = line:match("^%s*([%w_]+)%s*=")
+        if key ~= nil and FAVORITE_THEME_KEYS[key] then
+          changed = true
+        else
+          table.insert(outLines, line)
+        end
+      end
+    else
+      for _, line in ipairs(blk.lines) do
+        table.insert(outLines, line)
+      end
+    end
+  end
+
+  if not changed then
+    return false
+  end
+
+  local ok = noctalia.writeFile(settingsPath, table.concat(outLines, "\n") .. "\n")
+  return ok == true
+end
+
 -- Writes ChromeOS.json, chromeos-tokens.json, and chromeos-theme.json into
--- Noctalia's config directory, then syncs visual settings via `noctalia msg`
--- without modifying the user's bar layout or widget lists.
-function M.applyLive(themeCfg, configDir, onDone)
+-- Noctalia's config directory, then syncs palette, theme mode, visual settings,
+-- and app templates via `noctalia msg` without modifying the user's bar layout.
+function M.applyLive(themeCfg, configDir, onDone, stateDir)
   local compiled = M.compile(themeCfg)
   local palettesDir = configDir .. "/palettes"
 
@@ -447,6 +565,10 @@ function M.applyLive(themeCfg, configDir, onDone)
     end
   end
 
+  -- Clear any pinned per-wallpaper favorite theme override for the active wallpaper
+  -- before `config-reload`, otherwise Noctalia ignores `color-scheme-set` / `theme-mode-set`.
+  clearActiveWallpaperFavoriteTheme(stateDir)
+
   local colorCfg = type(themeCfg.color) == "table" and themeCfg.color or {}
   local matCfg = type(themeCfg.material) == "table" and themeCfg.material or {}
   local hbCfg = type(matCfg.highlightBorder) == "table" and matCfg.highlightBorder or {}
@@ -475,7 +597,11 @@ function M.applyLive(themeCfg, configDir, onDone)
     schemeCmd = { "noctalia", "msg", "color-scheme-set", "custom", "ChromeOS" }
   end
 
+  -- Reload FIRST so Noctalia picks up the newly written ChromeOS.json and cleared
+  -- wallpaper favorite override before persisting config-set / color-scheme-set.
   local commands = {
+    { "noctalia", "msg", "config-reload" },
+    { "noctalia", "msg", "config-set", "theme.shell_mode", '"follow"' },
     { "noctalia", "msg", "config-set", "shell.corner_radius_scale", formatTomlFloat(cornerScale) },
     { "noctalia", "msg", "config-set", "shell.panel.borders", hbEnabled and "true" or "false" },
   }
@@ -490,9 +616,12 @@ function M.applyLive(themeCfg, configDir, onDone)
   table.insert(commands, {
     "noctalia", "msg", "config-set", "shell.panel.transparency_mode", string.format('"%s"', transparencyMode),
   })
-  table.insert(commands, { "noctalia", "msg", "config-reload" })
   table.insert(commands, schemeCmd)
   table.insert(commands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
+  table.insert(commands, { "noctalia", "msg", "templates-apply" })
+  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:shelf-status", "all", "refresh" })
+  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:quick-settings", "all", "refresh" })
+  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:notifications", "all", "refresh" })
 
   runQueue(commands, 1, onDone)
 end
