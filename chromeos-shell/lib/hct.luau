@@ -267,16 +267,6 @@ function M.rgbToHct(rgb)
   return { hue = hue, chroma = chroma, tone = tone }
 end
 
-local function invAdaptScalar(val, rd)
-  local absVal = val < 0 and -val or val
-  if absVal >= 399.999 then
-    return nil
-  end
-  local base = (27.13 * absVal) / (400.0 - absVal)
-  local mag = (100.0 / VC.fl) * (base ^ (1.0 / 0.42))
-  return (val < 0 and -mag or (val > 0 and mag or 0)) / rd
-end
-
 local C2X_11, C2X_12, C2X_13 = CAM16RGB_TO_XYZ[1][1], CAM16RGB_TO_XYZ[1][2], CAM16RGB_TO_XYZ[1][3]
 local C2X_21, C2X_22, C2X_23 = CAM16RGB_TO_XYZ[2][1], CAM16RGB_TO_XYZ[2][2], CAM16RGB_TO_XYZ[2][3]
 local C2X_31, C2X_32, C2X_33 = CAM16RGB_TO_XYZ[3][1], CAM16RGB_TO_XYZ[3][2], CAM16RGB_TO_XYZ[3][3]
@@ -288,6 +278,9 @@ local X2S_31, X2S_32, X2S_33 = XYZ_TO_SRGB[3][1], XYZ_TO_SRGB[3][2], XYZ_TO_SRGB
 local ALPHA_DENOM = (1.64 - (0.29 ^ VC.n)) ^ 0.73
 local INV_C_Z = 1.0 / VC.c / VC.z
 local INV_09 = 1.0 / 0.9
+local INV_FL_100 = 100.0 / VC.fl
+local INV_042 = 1.0 / 0.42
+local INV_RGBD1, INV_RGBD2, INV_RGBD3 = 1.0 / VC.rgbD[1], 1.0 / VC.rgbD[2], 1.0 / VC.rgbD[3]
 
 function M.hctToRgb(hue, chroma, tone)
   if tone <= 0.0001 then
@@ -298,6 +291,11 @@ function M.hctToRgb(hue, chroma, tone)
   end
 
   local targetY = yFromLstar(tone)
+  if chroma <= 1e-4 then
+    local v = delinearized(targetY)
+    return { v, v, v }
+  end
+
   local hRad = (hue * math.pi) / 180.0
   local eHue = 0.25 * (math.cos(hRad + 2.0) + 3.8)
   local p1 = eHue * (50000.0 / 13.0) * VC.nc * VC.ncb
@@ -305,20 +303,40 @@ function M.hctToRgb(hue, chroma, tone)
   local hCos = math.cos(hRad)
   local aw = VC.aw
   local nbb = VC.nbb
-  local rgbD1, rgbD2, rgbD3 = VC.rgbD[1], VC.rgbD[2], VC.rgbD[3]
   local eps = -1e-4
   local maxEps = 100.0 + 1e-4
+  local jHint = tone
 
+  -- Warm-started bracketed secant/bisection solver: converges in ~5 iterations
+  -- (instead of 26 fixed bisections) with zero inner-loop calls/allocations so
+  -- worst-case Vibrant + Spec 2026 compiles well inside Noctalia's Luau callback budget.
   local function findJForChroma(c)
-    local low = 0.0
-    local high = 100.0
-    local bestR, bestG, bestB, bestY = nil, nil, nil, nil
-    for _ = 1, 26 do
-      local mid = (low + high) * 0.5
-      local alpha = (c == 0 or mid == 0) and 0 or (c / math.sqrt(mid * 0.01))
-      local t = alpha > 0 and ((alpha / ALPHA_DENOM) ^ INV_09) or 0
-      local ac = aw * ((mid * 0.01) ^ INV_C_Z)
-      local p2 = ac / nbb
+    local low, high = 0.0, 100.0
+    local yLow, yHigh = 0.0, nil
+    local bestR, bestG, bestB, bestY, bestJ = nil, nil, nil, nil, nil
+    local mid = jHint
+    if mid <= 0.5 or mid >= 99.5 then
+      mid = 50.0
+    end
+    for iter = 1, 20 do
+      if iter > 1 then
+        if yLow ~= nil and yHigh ~= nil and (yHigh - yLow) > 1e-9 and (iter % 4) ~= 0 then
+          local frac = (targetY - yLow) / (yHigh - yLow)
+          if frac < 0.05 then
+            frac = 0.05
+          elseif frac > 0.95 then
+            frac = 0.95
+          end
+          mid = low + (high - low) * frac
+        else
+          mid = (low + high) * 0.5
+        end
+      end
+
+      local m01 = mid * 0.01
+      local alpha = c / math.sqrt(m01)
+      local t = (alpha / ALPHA_DENOM) ^ INV_09
+      local p2 = (aw * (m01 ^ INV_C_Z)) / nbb
       local gamma = (23.0 * (p2 + 0.305) * t) / (23.0 * p1 + 11.0 * t * hCos + 108.0 * t * hSin)
       local a = gamma * hCos
       local b = gamma * hSin
@@ -326,33 +344,51 @@ function M.hctToRgb(hue, chroma, tone)
       local gA = (460.0 * p2 - 891.0 * a - 261.0 * b) / 1403.0
       local bA = (460.0 * p2 - 220.0 * a - 6300.0 * b) / 1403.0
 
-      local rF = invAdaptScalar(rA, rgbD1)
-      local gF = invAdaptScalar(gA, rgbD2)
-      local bF = invAdaptScalar(bA, rgbD3)
-      if rF == nil or gF == nil or bF == nil then
+      local rAbs = rA < 0 and -rA or rA
+      local gAbs = gA < 0 and -gA or gA
+      local bAbs = bA < 0 and -bA or bA
+      if rAbs >= 399.999 or gAbs >= 399.999 or bAbs >= 399.999 then
         high = mid
+        yHigh = nil
       else
-        local x = rF * C2X_11 + gF * C2X_12 + bF * C2X_13
+        local rMag = INV_FL_100 * (((27.13 * rAbs) / (400.0 - rAbs)) ^ INV_042)
+        local gMag = INV_FL_100 * (((27.13 * gAbs) / (400.0 - gAbs)) ^ INV_042)
+        local bMag = INV_FL_100 * (((27.13 * bAbs) / (400.0 - bAbs)) ^ INV_042)
+        local rF = (rA < 0 and -rMag or (rA > 0 and rMag or 0)) * INV_RGBD1
+        local gF = (gA < 0 and -gMag or (gA > 0 and gMag or 0)) * INV_RGBD2
+        local bF = (bA < 0 and -bMag or (bA > 0 and bMag or 0)) * INV_RGBD3
         local y = rF * C2X_21 + gF * C2X_22 + bF * C2X_23
-        local z = rF * C2X_31 + gF * C2X_32 + bF * C2X_33
-        if y < targetY then
+        local dy = y - targetY
+        if dy < 0 then
           low = mid
+          yLow = y
         else
           high = mid
+          yHigh = y
         end
-        bestR = x * X2S_11 + y * X2S_12 + z * X2S_13
-        bestG = x * X2S_21 + y * X2S_22 + z * X2S_23
-        bestB = x * X2S_31 + y * X2S_32 + z * X2S_33
         bestY = y
+        bestJ = mid
+        if (dy < 0 and -dy or dy) < 0.0005 or (high - low) < 1e-4 or iter == 20 then
+          local x = rF * C2X_11 + gF * C2X_12 + bF * C2X_13
+          local z = rF * C2X_31 + gF * C2X_32 + bF * C2X_33
+          bestR = x * X2S_11 + y * X2S_12 + z * X2S_13
+          bestG = x * X2S_21 + y * X2S_22 + z * X2S_23
+          bestB = x * X2S_31 + y * X2S_32 + z * X2S_33
+          break
+        end
       end
     end
     if bestY == nil or math.abs(bestY - targetY) > 0.05 then
       return nil, nil, nil
     end
+    if bestJ ~= nil then
+      jHint = bestJ
+    end
     return bestR, bestG, bestB
   end
 
-  local r, g, b = findJForChroma(chroma)
+  local cCap = chroma > 125.0 and 125.0 or chroma
+  local r, g, b = findJForChroma(cCap)
   local inGamut = r ~= nil
     and r >= eps and r <= maxEps
     and g >= eps and g <= maxEps
@@ -360,9 +396,9 @@ function M.hctToRgb(hue, chroma, tone)
 
   if not inGamut then
     local cLow = 0.0
-    local cHigh = chroma
-    r, g, b = findJForChroma(0.0)
-    for _ = 1, 24 do
+    local cHigh = cCap
+    r, g, b = targetY, targetY, targetY
+    for _ = 1, 14 do
       local cMid = (cLow + cHigh) * 0.5
       local r2, g2, b2 = findJForChroma(cMid)
       if r2 ~= nil
@@ -374,6 +410,9 @@ function M.hctToRgb(hue, chroma, tone)
         r, g, b = r2, g2, b2
       else
         cHigh = cMid
+      end
+      if (cHigh - cLow) < 0.015 then
+        break
       end
     end
   end
