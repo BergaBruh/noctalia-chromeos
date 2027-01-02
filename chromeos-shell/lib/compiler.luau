@@ -528,6 +528,24 @@ local function clearActiveWallpaperFavoriteTheme(stateDir)
   return ok == true
 end
 
+local function resolveStateDir(explicitStateDir)
+  if type(explicitStateDir) == "string" and explicitStateDir ~= "" then
+    return explicitStateDir
+  end
+  if noctalia.getenv ~= nil and noctalia.expandPath ~= nil then
+    local noc = noctalia.getenv("NOCTALIA_STATE_HOME")
+    if noc ~= nil and noc ~= "" then
+      return noctalia.expandPath(noc) .. "/noctalia"
+    end
+    local xdg = noctalia.getenv("XDG_STATE_HOME")
+    if xdg ~= nil and xdg ~= "" then
+      return noctalia.expandPath(xdg) .. "/noctalia"
+    end
+    return noctalia.expandPath("~/.local/state/noctalia")
+  end
+  return nil
+end
+
 -- Writes ChromeOS.json, chromeos-tokens.json, and chromeos-theme.json into
 -- Noctalia's config directory, then syncs palette, theme mode, visual settings,
 -- and app templates via `noctalia msg` without modifying the user's bar layout.
@@ -565,10 +583,6 @@ function M.applyLive(themeCfg, configDir, onDone, stateDir)
     end
   end
 
-  -- Clear any pinned per-wallpaper favorite theme override for the active wallpaper
-  -- before `config-reload`, otherwise Noctalia ignores `color-scheme-set` / `theme-mode-set`.
-  clearActiveWallpaperFavoriteTheme(stateDir)
-
   local colorCfg = type(themeCfg.color) == "table" and themeCfg.color or {}
   local matCfg = type(themeCfg.material) == "table" and themeCfg.material or {}
   local hbCfg = type(matCfg.highlightBorder) == "table" and matCfg.highlightBorder or {}
@@ -597,33 +611,48 @@ function M.applyLive(themeCfg, configDir, onDone, stateDir)
     schemeCmd = { "noctalia", "msg", "color-scheme-set", "custom", "ChromeOS" }
   end
 
-  -- Reload FIRST so Noctalia picks up the newly written ChromeOS.json and cleared
-  -- wallpaper favorite override before persisting config-set / color-scheme-set.
-  local commands = {
-    { "noctalia", "msg", "config-reload" },
+  -- Phase 1: persist all settings via `noctalia msg` first.
+  local persistCommands = {
     { "noctalia", "msg", "config-set", "theme.shell_mode", '"follow"' },
     { "noctalia", "msg", "config-set", "shell.corner_radius_scale", formatTomlFloat(cornerScale) },
     { "noctalia", "msg", "config-set", "shell.panel.borders", hbEnabled and "true" or "false" },
   }
   if hbEnabled then
-    table.insert(commands, {
+    table.insert(persistCommands, {
       "noctalia", "msg", "config-set", "shell.panel.border_color", string.format('"%s"', panelBorderColor),
     })
   end
-  table.insert(commands, {
+  table.insert(persistCommands, {
     "noctalia", "msg", "config-set", "shell.panel.border_width", hbEnabled and "1.0" or "0.0",
   })
-  table.insert(commands, {
+  table.insert(persistCommands, {
     "noctalia", "msg", "config-set", "shell.panel.transparency_mode", string.format('"%s"', transparencyMode),
   })
-  table.insert(commands, schemeCmd)
-  table.insert(commands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
-  table.insert(commands, { "noctalia", "msg", "templates-apply" })
-  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:shelf-status", "all", "refresh" })
-  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:quick-settings", "all", "refresh" })
-  table.insert(commands, { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:notifications", "all", "refresh" })
+  table.insert(persistCommands, schemeCmd)
+  table.insert(persistCommands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
 
-  runQueue(commands, 1, onDone)
+  -- Phase 2 (after Noctalia finishes writing settings.toml): strip any pinned
+  -- per-wallpaper favorite theme override so it can't shadow [theme], then reload
+  -- Noctalia + regenerate templates + refresh plugin panels.
+  local resolvedStateDir = resolveStateDir(stateDir)
+  local reloadCommands = {
+    { "noctalia", "msg", "config-reload" },
+    { "noctalia", "msg", "templates-apply" },
+    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:shelf-status", "all", "refresh" },
+    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:quick-settings", "all", "refresh" },
+    { "noctalia", "msg", "plugin", "bergabruh/chromeos-shell:notifications", "all", "refresh" },
+  }
+
+  runQueue(persistCommands, 1, function(ok, err)
+    if not ok then
+      if onDone then
+        onDone(false, err)
+      end
+      return
+    end
+    clearActiveWallpaperFavoriteTheme(resolvedStateDir)
+    runQueue(reloadCommands, 1, onDone)
+  end)
 end
 
 return M
