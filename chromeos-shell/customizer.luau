@@ -328,6 +328,11 @@ render = function()
         draft.preset = "custom"
         render()
       end),
+      pillChip(tokens, draft, "spec-2026", "2026 (CMF)", draft.color.specVersion == "2026", function()
+        draft.color.specVersion = "2026"
+        draft.preset = "custom"
+        render()
+      end),
     }))
     table.insert(colorChildren, ui.row({ gap = 8, align = "center" }, {
       ui.box({

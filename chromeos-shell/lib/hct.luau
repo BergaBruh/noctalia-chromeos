@@ -453,11 +453,83 @@ local EXPRESSIVE_TERTIARY_ROTATIONS = {
   { 191, 15 }, { 271, 20 }, { 321, 120 }, { 360, 120 },
 }
 
+local function getCmfErrorHue(primaryHue, tertiaryHue)
+  if primaryHue <= 8 then
+    return tertiaryHue <= 24 and 28 or (tertiaryHue <= 32 and 16 or 20)
+  elseif primaryHue <= 16 then
+    return tertiaryHue <= 24 and 32 or (tertiaryHue <= 32 and 20 or 24)
+  elseif primaryHue <= 20 then
+    return tertiaryHue <= 28 and 32 or (tertiaryHue <= 32 and 24 or 28)
+  elseif primaryHue <= 28 then
+    return tertiaryHue <= 24 and 32 or 16
+  elseif primaryHue <= 32 then
+    return tertiaryHue <= 20 and 24 or (tertiaryHue <= 28 and 16 or 20)
+  elseif primaryHue <= 40 then
+    return (tertiaryHue > 20 and tertiaryHue <= 28) and 16 or 24
+  elseif primaryHue <= 152 then
+    return (tertiaryHue > 24 and tertiaryHue <= 36) and 20 or 32
+  elseif primaryHue <= 272 then
+    return (tertiaryHue > 20 and tertiaryHue <= 28) and 16 or 24
+  end
+  return (tertiaryHue > 12 and tertiaryHue <= 28) and 32 or 16
+end
+
 function M.generateCorePalettes(seedHex, scheme, specVersion)
   local effectiveSeed = M.normalizeSeedColor(seedHex)
   local hct = M.rgbToHct(M.hexToRgb(effectiveSeed))
   local hue = hct.hue
+  local seedChroma = hct.chroma
   local errPal = TonalPalette.new(25.0, 84.0)
+
+  if specVersion == "2026" then
+    local errChroma = math.max(seedChroma, 50.0)
+    if scheme == "vibrant" then
+      local secondaryHue = getRotatedHue(hue, VIBRANT_SECONDARY_ROTATIONS)
+      local tertiaryHue = getRotatedHue(hue, VIBRANT_TERTIARY_ROTATIONS)
+      return {
+        primary = TonalPalette.new(hue, 200.0),
+        secondary = TonalPalette.new(secondaryHue, math.max(36.0, seedChroma * 0.65)),
+        tertiary = TonalPalette.new(tertiaryHue, math.max(44.0, seedChroma * 0.85)),
+        neutral = TonalPalette.new(hue, math.min(18.0, math.max(10.0, seedChroma * 0.22))),
+        neutralvariant = TonalPalette.new(hue, math.min(28.0, math.max(16.0, seedChroma * 0.34))),
+        error = TonalPalette.new(getCmfErrorHue(hue, tertiaryHue), errChroma),
+      }
+    elseif scheme == "neutral" or scheme == "static" then
+      local baseNeutralChroma = getAdjustedChroma(hue, NEUTRAL_PRIMARY_CHROMA)
+      return {
+        primary = TonalPalette.new(hue, math.max(baseNeutralChroma + 4.0, seedChroma * 0.35)),
+        secondary = TonalPalette.new(hue, math.max(10.0, seedChroma * 0.22)),
+        tertiary = TonalPalette.new(hue, math.max(20.0, seedChroma * 0.35)),
+        neutral = TonalPalette.new(hue, math.min(8.0, math.max(4.0, seedChroma * 0.1))),
+        neutralvariant = TonalPalette.new(hue, math.min(12.0, math.max(6.0, seedChroma * 0.17))),
+        error = TonalPalette.new(getCmfErrorHue(hue, hue), errChroma),
+      }
+    elseif scheme == "expressive" then
+      local primaryHue = M.sanitizeDegrees(hue - 90.0)
+      local secondaryHue = getRotatedHue(hue, EXPRESSIVE_SECONDARY_ROTATIONS)
+      local tertiaryHue = getRotatedHue(hue, EXPRESSIVE_TERTIARY_ROTATIONS)
+      return {
+        primary = TonalPalette.new(primaryHue, math.max(52.0, seedChroma)),
+        secondary = TonalPalette.new(secondaryHue, math.max(36.0, seedChroma * 0.65)),
+        tertiary = TonalPalette.new(tertiaryHue, math.max(44.0, seedChroma * 0.85)),
+        neutral = TonalPalette.new(hue, math.min(18.0, math.max(10.0, seedChroma * 0.22))),
+        neutralvariant = TonalPalette.new(hue, math.min(28.0, math.max(16.0, seedChroma * 0.34))),
+        error = TonalPalette.new(getCmfErrorHue(primaryHue, tertiaryHue), errChroma),
+      }
+    end
+
+    -- Default: tonal_spot (2026 CMF)
+    local tertiaryHue = M.sanitizeDegrees(hue + 60.0)
+    return {
+      primary = TonalPalette.new(hue, seedChroma),
+      secondary = TonalPalette.new(hue, seedChroma * 0.5),
+      tertiary = TonalPalette.new(tertiaryHue, seedChroma * 0.75),
+      neutral = TonalPalette.new(hue, seedChroma * 0.2),
+      neutralvariant = TonalPalette.new(hue, seedChroma * 0.34),
+      error = TonalPalette.new(getCmfErrorHue(hue, tertiaryHue), errChroma),
+    }
+  end
+
   local expressive2025 = specVersion == "2025"
 
   if scheme == "vibrant" then

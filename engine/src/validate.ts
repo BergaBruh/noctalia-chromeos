@@ -162,7 +162,7 @@ export function validateThemeConfig(input: unknown): ValidationResult {
     }
     checkEnum(input.color.scheme, VALID_SCHEMES, "color.scheme", errors);
     if (input.color.specVersion !== undefined) {
-      checkEnum(input.color.specVersion, new Set(["2021", "2025"]), "color.specVersion", errors);
+      checkEnum(input.color.specVersion, new Set(["2021", "2025", "2026"]), "color.specVersion", errors);
     }
     checkBoolean(input.color.harmonizeStatus, "color.harmonizeStatus", errors);
   }

@@ -473,7 +473,32 @@ export interface CoreTonalPalettes {
 }
 
 /**
- * Exact implementation of Chromium ui::GeneratePalette (ui/color/dynamic_color/palette_factory.cc).
+ * Material Color Utilities 2026 CMF error hue table (`SchemeCmf.getErrorHue`).
+ */
+function getCmfErrorHue(primaryHue: number, tertiaryHue: number): number {
+  if (primaryHue <= 8) {
+    return tertiaryHue <= 24 ? 28 : tertiaryHue <= 32 ? 16 : 20;
+  } else if (primaryHue <= 16) {
+    return tertiaryHue <= 24 ? 32 : tertiaryHue <= 32 ? 20 : 24;
+  } else if (primaryHue <= 20) {
+    return tertiaryHue <= 28 ? 32 : tertiaryHue <= 32 ? 24 : 28;
+  } else if (primaryHue <= 28) {
+    return tertiaryHue <= 24 ? 32 : 16;
+  } else if (primaryHue <= 32) {
+    return tertiaryHue <= 20 ? 24 : tertiaryHue <= 28 ? 16 : 20;
+  } else if (primaryHue <= 40) {
+    return tertiaryHue > 20 && tertiaryHue <= 28 ? 16 : 24;
+  } else if (primaryHue <= 152) {
+    return tertiaryHue > 24 && tertiaryHue <= 36 ? 20 : 32;
+  } else if (primaryHue <= 272) {
+    return tertiaryHue > 20 && tertiaryHue <= 28 ? 16 : 24;
+  }
+  return tertiaryHue > 12 && tertiaryHue <= 28 ? 32 : 16;
+}
+
+/**
+ * Exact implementation of Chromium ui::GeneratePalette (ui/color/dynamic_color/palette_factory.cc),
+ * extended with Material 3 Expressive (`2025`) and Material Color Spec 2026 CMF (`2026`).
  */
 export function generateCorePalettes(
   seedHex: string,
@@ -481,8 +506,63 @@ export function generateCorePalettes(
   specVersion: ColorSpecVersion = "2021",
 ): CoreTonalPalettes {
   const effectiveSeed = normalizeSeedColor(seedHex);
-  const { hue } = rgbToHct(hexToRgb(effectiveSeed));
+  const { hue, chroma: seedChroma } = rgbToHct(hexToRgb(effectiveSeed));
   const error = new TonalPalette(25.0, 84.0);
+
+  if (specVersion === "2026") {
+    const errChroma = Math.max(seedChroma, 50.0);
+    switch (scheme) {
+      case "tonal_spot": {
+        const tertiaryHue = sanitizeDegrees(hue + 60.0);
+        return {
+          primary: new TonalPalette(hue, seedChroma),
+          secondary: new TonalPalette(hue, seedChroma * 0.5),
+          tertiary: new TonalPalette(tertiaryHue, seedChroma * 0.75),
+          neutral: new TonalPalette(hue, seedChroma * 0.2),
+          neutralvariant: new TonalPalette(hue, seedChroma * 0.34),
+          error: new TonalPalette(getCmfErrorHue(hue, tertiaryHue), errChroma),
+        };
+      }
+      case "vibrant": {
+        const secondaryHue = getRotatedHue(hue, VIBRANT_SECONDARY_ROTATIONS);
+        const tertiaryHue = getRotatedHue(hue, VIBRANT_TERTIARY_ROTATIONS);
+        return {
+          primary: new TonalPalette(hue, 200.0),
+          secondary: new TonalPalette(secondaryHue, Math.max(36.0, seedChroma * 0.65)),
+          tertiary: new TonalPalette(tertiaryHue, Math.max(44.0, seedChroma * 0.85)),
+          neutral: new TonalPalette(hue, Math.min(18.0, Math.max(10.0, seedChroma * 0.22))),
+          neutralvariant: new TonalPalette(hue, Math.min(28.0, Math.max(16.0, seedChroma * 0.34))),
+          error: new TonalPalette(getCmfErrorHue(hue, tertiaryHue), errChroma),
+        };
+      }
+      case "neutral":
+      case "static": {
+        const baseNeutralChroma = getAdjustedChroma(hue, NEUTRAL_PRIMARY_CHROMA);
+        return {
+          primary: new TonalPalette(hue, Math.max(baseNeutralChroma + 4.0, seedChroma * 0.35)),
+          secondary: new TonalPalette(hue, Math.max(10.0, seedChroma * 0.22)),
+          tertiary: new TonalPalette(hue, Math.max(20.0, seedChroma * 0.35)),
+          neutral: new TonalPalette(hue, Math.min(8.0, Math.max(4.0, seedChroma * 0.1))),
+          neutralvariant: new TonalPalette(hue, Math.min(12.0, Math.max(6.0, seedChroma * 0.17))),
+          error: new TonalPalette(getCmfErrorHue(hue, hue), errChroma),
+        };
+      }
+      case "expressive": {
+        const primaryHue = sanitizeDegrees(hue - 90.0);
+        const secondaryHue = getRotatedHue(hue, EXPRESSIVE_SECONDARY_ROTATIONS);
+        const tertiaryHue = getRotatedHue(hue, EXPRESSIVE_TERTIARY_ROTATIONS);
+        return {
+          primary: new TonalPalette(primaryHue, Math.max(52.0, seedChroma)),
+          secondary: new TonalPalette(secondaryHue, Math.max(36.0, seedChroma * 0.65)),
+          tertiary: new TonalPalette(tertiaryHue, Math.max(44.0, seedChroma * 0.85)),
+          neutral: new TonalPalette(hue, Math.min(18.0, Math.max(10.0, seedChroma * 0.22))),
+          neutralvariant: new TonalPalette(hue, Math.min(28.0, Math.max(16.0, seedChroma * 0.34))),
+          error: new TonalPalette(getCmfErrorHue(primaryHue, tertiaryHue), errChroma),
+        };
+      }
+    }
+  }
+
   const expressive2025 = specVersion === "2025";
 
   switch (scheme) {

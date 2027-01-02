@@ -671,7 +671,10 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
         let black: Rgb = [0, 0, 0];
 
         let is_2025 = matches!(theme.color.spec_version, ColorSpecVersion::Spec2025);
-        let surf_base = if is_2025 {
+        let is_2026 = matches!(theme.color.spec_version, ColorSpecVersion::Spec2026);
+        let surf_base = if is_2026 {
+            if is_light { n.tone_rgb(98) } else { n.tone_rgb(4) }
+        } else if is_2025 {
             if is_light { n.tone_rgb(96) } else { n.tone_rgb(6) }
         } else if is_light {
             n.tone_rgb(99)
@@ -679,13 +682,27 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
             n.tone_rgb(10)
         };
         let tint_src = if is_light { p.tone_rgb(40) } else { p.tone_rgb(80) };
-        let surface1_rgb = alpha_blend(tint_src, if is_2025 { if is_light { 0.09 } else { 0.07 } } else { 0.05 }, surf_base);
-        let surface2_rgb = alpha_blend(tint_src, if is_2025 { if is_light { 0.14 } else { 0.11 } } else { 0.08 }, surf_base);
-        let surface3_rgb = alpha_blend(tint_src, if is_2025 { if is_light { 0.20 } else { 0.16 } } else { 0.11 }, surf_base);
-        let surface4_rgb = alpha_blend(tint_src, if is_2025 { if is_light { 0.23 } else { 0.19 } } else { 0.12 }, surf_base);
-        let surface5_rgb = alpha_blend(tint_src, if is_2025 { if is_light { 0.26 } else { 0.22 } } else { 0.14 }, surf_base);
+        let (surface1_rgb, surface2_rgb, surface3_rgb, surface4_rgb, surface5_rgb) = if is_2026 {
+            (
+                alpha_blend(nv.tone_rgb(if is_light { 96 } else { 6 }), 0.36, n.tone_rgb(if is_light { 96 } else { 6 })),
+                alpha_blend(nv.tone_rgb(if is_light { 94 } else { 9 }), 0.57, n.tone_rgb(if is_light { 94 } else { 9 })),
+                alpha_blend(nv.tone_rgb(if is_light { 92 } else { 12 }), 0.71, n.tone_rgb(if is_light { 92 } else { 12 })),
+                nv.tone_rgb(if is_light { 90 } else { 15 }),
+                nv.tone_rgb(if is_light { 87 } else { 18 }),
+            )
+        } else {
+            (
+                alpha_blend(tint_src, if is_2025 { if is_light { 0.09 } else { 0.07 } } else { 0.05 }, surf_base),
+                alpha_blend(tint_src, if is_2025 { if is_light { 0.14 } else { 0.11 } } else { 0.08 }, surf_base),
+                alpha_blend(tint_src, if is_2025 { if is_light { 0.20 } else { 0.16 } } else { 0.11 }, surf_base),
+                alpha_blend(tint_src, if is_2025 { if is_light { 0.23 } else { 0.19 } } else { 0.12 }, surf_base),
+                alpha_blend(tint_src, if is_2025 { if is_light { 0.26 } else { 0.22 } } else { 0.14 }, surf_base),
+            )
+        };
 
-        let primary_container_rgb = if is_2025 {
+        let primary_container_rgb = if is_2026 {
+            if is_light { p.tone_rgb(82) } else { p.tone_rgb(35) }
+        } else if is_2025 {
             if is_light { p.tone_rgb(80) } else { p.tone_rgb(30) }
         } else if is_light {
             p.tone_rgb(90)
@@ -710,7 +727,13 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
             alpha_blend(s.tone_rgb(12), 0.60, n.tone_rgb(25))
         };
 
-        let on_surface_rgb = if is_light { n.tone_rgb(10) } else { n.tone_rgb(90) };
+        let on_surface_rgb = if is_2026 {
+            if is_light { nv.tone_rgb(12) } else { nv.tone_rgb(95) }
+        } else if is_light {
+            n.tone_rgb(10)
+        } else {
+            n.tone_rgb(90)
+        };
         let on_surface_variant_rgb = if is_light { nv.tone_rgb(30) } else { nv.tone_rgb(80) };
         let shadow_base_rgb = if is_light { n.tone_rgb(30) } else { n.tone_rgb(0) };
 
@@ -747,7 +770,9 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
             0.0
         };
 
-        let system_on_base_rgb = if is_2025 {
+        let system_on_base_rgb = if is_2026 {
+            if is_light { nv.tone_rgb(94) } else { nv.tone_rgb(20) }
+        } else if is_2025 {
             if is_light { nv.tone_rgb(92) } else { nv.tone_rgb(24) }
         } else if is_light {
             nv.tone_rgb(99)
@@ -756,7 +781,9 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
         };
         let system_on_base_alpha = if effective_blur {
             if is_light {
-                if is_2025 { 0.65 } else { 0.60 }
+                if is_2026 { 0.70 } else if is_2025 { 0.65 } else { 0.60 }
+            } else if is_2026 {
+                0.65
             } else if is_2025 {
                 0.60
             } else {
@@ -765,7 +792,9 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
         } else {
             1.0
         };
-        let system_on_base_opaque_rgb = if is_2025 {
+        let system_on_base_opaque_rgb = if is_2026 {
+            if is_light { nv.tone_rgb(90) } else { nv.tone_rgb(18) }
+        } else if is_2025 {
             if is_light { nv.tone_rgb(88) } else { nv.tone_rgb(22) }
         } else if is_light {
             nv.tone_rgb(95)
@@ -774,10 +803,24 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
         };
 
         let primary = TokenColor::opaque(if is_light { p.tone_rgb(40) } else { p.tone_rgb(80) });
-        let on_primary = TokenColor::opaque(if is_light { p.tone_rgb(100) } else { p.tone_rgb(20) });
+        let on_primary = TokenColor::opaque(if is_light {
+            p.tone_rgb(100)
+        } else {
+            p.tone_rgb(if is_2026 { 15 } else { 20 })
+        });
         let primary_container = TokenColor::opaque(primary_container_rgb);
-        let on_primary_container = TokenColor::opaque(if is_light { p.tone_rgb(10) } else { p.tone_rgb(90) });
-        let system_primary_container = TokenColor::opaque(p.tone_rgb(if is_2025 && is_light { 70 } else { 80 }));
+        let on_primary_container = TokenColor::opaque(if is_light {
+            p.tone_rgb(10)
+        } else {
+            p.tone_rgb(if is_2026 { 95 } else { 90 })
+        });
+        let system_primary_container = TokenColor::opaque(p.tone_rgb(if is_2026 {
+            if is_light { 72 } else { 82 }
+        } else if is_2025 && is_light {
+            70
+        } else {
+            80
+        }));
         let system_on_primary_container = TokenColor::opaque(p.tone_rgb(10));
         let secondary = TokenColor::opaque(if is_light { s.tone_rgb(40) } else { s.tone_rgb(80) });
         let on_secondary = TokenColor::opaque(if is_light { s.tone_rgb(100) } else { s.tone_rgb(20) });
@@ -818,7 +861,13 @@ pub fn resolve_tokens(theme: &ChromeOsTheme) -> Result<ResolvedTokens, String> {
             if is_light { 0.06 } else { 0.10 },
         );
 
-        let app_base = TokenColor::opaque(if is_light { n.tone_rgb(99) } else { n.tone_rgb(8) });
+        let app_base = TokenColor::opaque(if is_2026 {
+            if is_light { n.tone_rgb(98) } else { n.tone_rgb(4) }
+        } else if is_light {
+            n.tone_rgb(99)
+        } else {
+            n.tone_rgb(8)
+        });
         let app_base_shaded = TokenColor::opaque(if is_light { nv.tone_rgb(95) } else { n.tone_rgb(0) });
         let base_elevated = TokenColor::opaque(base_elevated_rgb);
         let header = TokenColor::opaque(header_rgb);

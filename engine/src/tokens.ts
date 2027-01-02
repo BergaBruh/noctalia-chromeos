@@ -129,34 +129,54 @@ export function computeChromeOSTokens(config: ChromeOSThemeConfig): ComputedToke
     ? config.material.highlightBorder.innerOpacityScale
     : 0;
 
-  const is2025 = config.color.specVersion === "2025";
+  const specVersion = config.color.specVersion ?? "2021";
+  const is2025 = specVersion === "2025";
+  const is2026 = specVersion === "2026";
 
   // Compute Light & Dark cros.sys.* tokens (matching docs/design/chromeos-tokens-spec.md for 2021,
-  // and Material 3 Expressive tonal contrast/tint shifts for 2025)
+  // Material 3 Expressive shifts for 2025, and Material Color Spec 2026 CMF surfaces/contrast for 2026)
   const buildMode = (mode: ResolvedColorMode) => {
     const isLight = mode === "light";
 
-    const surfBase = is2025
+    const surfBase = is2026
       ? isLight
-        ? n.toneRgb(96)
-        : n.toneRgb(6)
-      : isLight
-        ? n.toneRgb(99)
-        : n.toneRgb(10);
+        ? n.toneRgb(98)
+        : n.toneRgb(4)
+      : is2025
+        ? isLight
+          ? n.toneRgb(96)
+          : n.toneRgb(6)
+        : isLight
+          ? n.toneRgb(99)
+          : n.toneRgb(10);
     const tintSrc = isLight ? p.toneRgb(40) : p.toneRgb(80);
-    const surface1 = alphaBlend(tintSrc, is2025 ? (isLight ? 0.09 : 0.07) : 0.05, surfBase);
-    const surface2 = alphaBlend(tintSrc, is2025 ? (isLight ? 0.14 : 0.11) : 0.08, surfBase);
-    const surface3 = alphaBlend(tintSrc, is2025 ? (isLight ? 0.20 : 0.16) : 0.11, surfBase);
-    const surface4 = alphaBlend(tintSrc, is2025 ? (isLight ? 0.23 : 0.19) : 0.12, surfBase);
-    const surface5 = alphaBlend(tintSrc, is2025 ? (isLight ? 0.26 : 0.22) : 0.14, surfBase);
+    const surface1 = is2026
+      ? alphaBlend(nv.toneRgb(isLight ? 96 : 6), 0.36, n.toneRgb(isLight ? 96 : 6))
+      : alphaBlend(tintSrc, is2025 ? (isLight ? 0.09 : 0.07) : 0.05, surfBase);
+    const surface2 = is2026
+      ? alphaBlend(nv.toneRgb(isLight ? 94 : 9), 0.57, n.toneRgb(isLight ? 94 : 9))
+      : alphaBlend(tintSrc, is2025 ? (isLight ? 0.14 : 0.11) : 0.08, surfBase);
+    const surface3 = is2026
+      ? alphaBlend(nv.toneRgb(isLight ? 92 : 12), 0.71, n.toneRgb(isLight ? 92 : 12))
+      : alphaBlend(tintSrc, is2025 ? (isLight ? 0.20 : 0.16) : 0.11, surfBase);
+    const surface4 = is2026
+      ? nv.toneRgb(isLight ? 90 : 15)
+      : alphaBlend(tintSrc, is2025 ? (isLight ? 0.23 : 0.19) : 0.12, surfBase);
+    const surface5 = is2026
+      ? nv.toneRgb(isLight ? 87 : 18)
+      : alphaBlend(tintSrc, is2025 ? (isLight ? 0.26 : 0.22) : 0.14, surfBase);
 
-    const primaryContainer = is2025
+    const primaryContainer = is2026
       ? isLight
-        ? p.toneRgb(80)
-        : p.toneRgb(30)
-      : isLight
-        ? p.toneRgb(90)
-        : alphaBlend(p.toneRgb(30), 0.08, s.toneRgb(30));
+        ? p.toneRgb(82)
+        : p.toneRgb(35)
+      : is2025
+        ? isLight
+          ? p.toneRgb(80)
+          : p.toneRgb(30)
+        : isLight
+          ? p.toneRgb(90)
+          : alphaBlend(p.toneRgb(30), 0.08, s.toneRgb(30));
 
     const baseElevated = isLight
       ? nv.toneRgb(100)
@@ -167,7 +187,13 @@ export function computeChromeOSTokens(config: ChromeOSThemeConfig): ComputedToke
       ? alphaBlend(s.toneRgb(90), 0.28, nv.toneRgb(90))
       : alphaBlend(s.toneRgb(12), 0.6, n.toneRgb(25));
 
-    const onSurface = isLight ? n.toneRgb(10) : n.toneRgb(90);
+    const onSurface = is2026
+      ? isLight
+        ? nv.toneRgb(12)
+        : nv.toneRgb(95)
+      : isLight
+        ? n.toneRgb(10)
+        : n.toneRgb(90);
     const onSurfaceVariant = isLight ? nv.toneRgb(30) : nv.toneRgb(80);
     const shadowBase = isLight ? n.toneRgb(30) : n.toneRgb(0);
 
@@ -192,40 +218,54 @@ export function computeChromeOSTokens(config: ChromeOSThemeConfig): ComputedToke
         : 0.08
       : 0;
 
-    const systemOnBaseRgb = is2025
+    const systemOnBaseRgb = is2026
       ? isLight
-        ? nv.toneRgb(92)
-        : nv.toneRgb(24)
-      : isLight
-        ? nv.toneRgb(99)
-        : nv.toneRgb(40);
+        ? nv.toneRgb(94)
+        : nv.toneRgb(20)
+      : is2025
+        ? isLight
+          ? nv.toneRgb(92)
+          : nv.toneRgb(24)
+        : isLight
+          ? nv.toneRgb(99)
+          : nv.toneRgb(40);
     const systemOnBaseAlpha = effectiveBlur
       ? isLight
-        ? is2025
+        ? is2026
+          ? 0.7
+          : is2025
+            ? 0.65
+            : 0.6
+        : is2026
           ? 0.65
-          : 0.6
-        : is2025
-          ? 0.6
-          : 0.5
+          : is2025
+            ? 0.6
+            : 0.5
       : 1.0;
     const systemOnBaseOpaqueHex = rgbToHex(
-      is2025
+      is2026
         ? isLight
-          ? nv.toneRgb(88)
-          : nv.toneRgb(22)
-        : isLight
-          ? nv.toneRgb(95)
-          : nv.toneRgb(30),
+          ? nv.toneRgb(90)
+          : nv.toneRgb(18)
+        : is2025
+          ? isLight
+            ? nv.toneRgb(88)
+            : nv.toneRgb(22)
+          : isLight
+            ? nv.toneRgb(95)
+            : nv.toneRgb(30),
     );
     const surface3Hex = rgbToHex(surface3);
 
     const sysColors: Record<string, string> = {
       // Accents & containers
       primary: rgbToHex(isLight ? p.toneRgb(40) : p.toneRgb(80)),
-      onPrimary: rgbToHex(isLight ? p.toneRgb(100) : p.toneRgb(20)),
+      onPrimary: rgbToHex(isLight ? p.toneRgb(100) : p.toneRgb(is2026 ? 15 : 20)),
       primaryContainer: rgbToHex(primaryContainer),
-      onPrimaryContainer: rgbToHex(isLight ? p.toneRgb(10) : p.toneRgb(90)),
-      systemPrimaryContainer: rgbToHex(p.toneRgb(is2025 && isLight ? 70 : 80)),
+      onPrimaryContainer: rgbToHex(isLight ? p.toneRgb(10) : p.toneRgb(is2026 ? 95 : 90)),
+      systemPrimaryContainer: rgbToHex(
+        p.toneRgb(is2026 ? (isLight ? 72 : 82) : is2025 && isLight ? 70 : 80),
+      ),
       systemOnPrimaryContainer: rgbToHex(p.toneRgb(10)),
       secondary: rgbToHex(isLight ? s.toneRgb(40) : s.toneRgb(80)),
       onSecondary: rgbToHex(isLight ? s.toneRgb(100) : s.toneRgb(20)),
@@ -263,7 +303,7 @@ export function computeChromeOSTokens(config: ChromeOSThemeConfig): ComputedToke
       ),
 
       // App & window chrome
-      appBase: rgbToHex(isLight ? n.toneRgb(99) : n.toneRgb(8)),
+      appBase: rgbToHex(is2026 ? (isLight ? n.toneRgb(98) : n.toneRgb(4)) : isLight ? n.toneRgb(99) : n.toneRgb(8)),
       appBaseShaded: rgbToHex(isLight ? nv.toneRgb(95) : n.toneRgb(0)),
       baseElevated: rgbToHex(baseElevated),
       header: rgbToHex(header),

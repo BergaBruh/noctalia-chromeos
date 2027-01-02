@@ -229,6 +229,58 @@ test("WCAG contrast helper computes accurate ratios and ratings", () => {
   assert.equal(tokens.chromeos.contrast.dark.systemOnPrimaryContainerVsContainer.aaa, true);
 });
 
+test("Color Spec 2026 (CMF) compiles cleanly across all schemes with WCAG AA terminal contrast", () => {
+  const base = loadPreset("authentic-dark");
+  const schemes: readonly ChromeOSThemeConfig["color"]["scheme"][] = [
+    "tonal_spot",
+    "vibrant",
+    "neutral",
+    "expressive",
+    "static",
+  ];
+  for (const scheme of schemes) {
+    const cfg2026: ChromeOSThemeConfig = {
+      ...base,
+      color: { ...base.color, scheme, specVersion: "2026" },
+    };
+    const cfg2025: ChromeOSThemeConfig = {
+      ...base,
+      color: { ...base.color, scheme, specVersion: "2025" },
+    };
+    const v = validateThemeConfig(cfg2026);
+    assert.equal(v.valid, true, `2026/${scheme} validation errors: ${v.errors.join("; ")}`);
+
+    const res2026 = compileTheme(cfg2026);
+    const res2025 = compileTheme(cfg2025);
+    assert.notEqual(
+      res2026.palette.dark.surface,
+      res2025.palette.dark.surface,
+      `2026/${scheme} dark surface should use tone 4 (deeper than 2025 tone 6)`,
+    );
+    assert.notEqual(
+      res2026.palette.light.surface,
+      res2025.palette.light.surface,
+      `2026/${scheme} light surface should use tone 98 (crisper than 2025 tone 96)`,
+    );
+
+    for (const mode of ["light", "dark"] as const) {
+      const term = res2026.palette[mode].terminal;
+      assert.ok(
+        contrastRatio(term.foreground, term.background) >= 4.5,
+        `2026/${scheme} ${mode} terminal fg/bg contrast`,
+      );
+      for (const group of ["normal", "bright"] as const) {
+        for (const [name, hex] of Object.entries(term[group])) {
+          assert.ok(
+            contrastRatio(hex, term.background) >= 4.5,
+            `2026/${scheme} ${mode} terminal.${group}.${name} contrast`,
+          );
+        }
+      }
+    }
+  }
+});
+
 test("Palette Format 2 strictly uses 6-digit #RRGGBB across all 15 roles & terminal", () => {
   const { palette } = compileTheme(loadPreset("authentic-dark"));
   assert.equal(palette.version, 2);

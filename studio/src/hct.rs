@@ -12,18 +12,22 @@ pub enum ColorSpecVersion {
     Spec2021,
     #[serde(rename = "2025")]
     Spec2025,
+    #[serde(rename = "2026")]
+    Spec2026,
 }
 
 impl ColorSpecVersion {
-    pub const ALL: [ColorSpecVersion; 2] = [
+    pub const ALL: [ColorSpecVersion; 3] = [
         ColorSpecVersion::Spec2021,
         ColorSpecVersion::Spec2025,
+        ColorSpecVersion::Spec2026,
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             ColorSpecVersion::Spec2021 => "2021",
             ColorSpecVersion::Spec2025 => "2025",
+            ColorSpecVersion::Spec2026 => "2026",
         }
     }
 
@@ -31,6 +35,7 @@ impl ColorSpecVersion {
         match self {
             ColorSpecVersion::Spec2021 => "2021 (Jelly)",
             ColorSpecVersion::Spec2025 => "2025 (Expressive)",
+            ColorSpecVersion::Spec2026 => "2026 (CMF)",
         }
     }
 }
@@ -614,16 +619,97 @@ pub struct CoreTonalPalettes {
     pub error: TonalPalette,
 }
 
+/// Material Color Utilities 2026 CMF error hue table (`SchemeCmf.getErrorHue`).
+fn get_cmf_error_hue(primary_hue: f64, tertiary_hue: f64) -> f64 {
+    if primary_hue <= 8.0 {
+        if tertiary_hue <= 24.0 { 28.0 } else if tertiary_hue <= 32.0 { 16.0 } else { 20.0 }
+    } else if primary_hue <= 16.0 {
+        if tertiary_hue <= 24.0 { 32.0 } else if tertiary_hue <= 32.0 { 20.0 } else { 24.0 }
+    } else if primary_hue <= 20.0 {
+        if tertiary_hue <= 28.0 { 32.0 } else if tertiary_hue <= 32.0 { 24.0 } else { 28.0 }
+    } else if primary_hue <= 28.0 {
+        if tertiary_hue <= 24.0 { 32.0 } else { 16.0 }
+    } else if primary_hue <= 32.0 {
+        if tertiary_hue <= 20.0 { 24.0 } else if tertiary_hue <= 28.0 { 16.0 } else { 20.0 }
+    } else if primary_hue <= 40.0 {
+        if tertiary_hue > 20.0 && tertiary_hue <= 28.0 { 16.0 } else { 24.0 }
+    } else if primary_hue <= 152.0 {
+        if tertiary_hue > 24.0 && tertiary_hue <= 36.0 { 20.0 } else { 32.0 }
+    } else if primary_hue <= 272.0 {
+        if tertiary_hue > 20.0 && tertiary_hue <= 28.0 { 16.0 } else { 24.0 }
+    } else if tertiary_hue > 12.0 && tertiary_hue <= 28.0 {
+        32.0
+    } else {
+        16.0
+    }
+}
+
 /// Exact implementation of Chromium `ui::GeneratePalette` (`ui/color/dynamic_color/palette_factory.cc`),
-/// extended with Material 3 Expressive (`2025`) chroma boosts when `ColorSpecVersion::Spec2025` is selected.
+/// extended with Material 3 Expressive (`2025`) and Material Color Spec 2026 CMF (`2026`).
 pub fn generate_core_palettes(
     seed_hex: &str,
     scheme: ColorScheme,
     spec_version: ColorSpecVersion,
 ) -> Result<CoreTonalPalettes, String> {
     let effective_seed = normalize_seed_color(seed_hex)?;
-    let hue = rgb_to_hct(hex_to_rgb(&effective_seed)?).hue;
+    let seed_hct = rgb_to_hct(hex_to_rgb(&effective_seed)?);
+    let hue = seed_hct.hue;
+    let seed_chroma = seed_hct.chroma;
     let error = TonalPalette::new(25.0, 84.0);
+
+    if matches!(spec_version, ColorSpecVersion::Spec2026) {
+        let err_chroma = seed_chroma.max(50.0);
+        return Ok(match scheme {
+            ColorScheme::TonalSpot => {
+                let tertiary_hue = sanitize_degrees(hue + 60.0);
+                CoreTonalPalettes {
+                    primary: TonalPalette::new(hue, seed_chroma),
+                    secondary: TonalPalette::new(hue, seed_chroma * 0.5),
+                    tertiary: TonalPalette::new(tertiary_hue, seed_chroma * 0.75),
+                    neutral: TonalPalette::new(hue, seed_chroma * 0.2),
+                    neutralvariant: TonalPalette::new(hue, seed_chroma * 0.34),
+                    error: TonalPalette::new(get_cmf_error_hue(hue, tertiary_hue), err_chroma),
+                }
+            }
+            ColorScheme::Vibrant => {
+                let secondary_hue = get_rotated_hue(hue, &VIBRANT_SECONDARY_ROTATIONS);
+                let tertiary_hue = get_rotated_hue(hue, &VIBRANT_TERTIARY_ROTATIONS);
+                CoreTonalPalettes {
+                    primary: TonalPalette::new(hue, 200.0),
+                    secondary: TonalPalette::new(secondary_hue, (seed_chroma * 0.65).max(36.0)),
+                    tertiary: TonalPalette::new(tertiary_hue, (seed_chroma * 0.85).max(44.0)),
+                    neutral: TonalPalette::new(hue, (seed_chroma * 0.22).max(10.0).min(18.0)),
+                    neutralvariant: TonalPalette::new(hue, (seed_chroma * 0.34).max(16.0).min(28.0)),
+                    error: TonalPalette::new(get_cmf_error_hue(hue, tertiary_hue), err_chroma),
+                }
+            }
+            ColorScheme::Neutral | ColorScheme::Static => {
+                let base_neutral = get_adjusted_chroma(hue, &NEUTRAL_PRIMARY_CHROMA);
+                CoreTonalPalettes {
+                    primary: TonalPalette::new(hue, (base_neutral + 4.0).max(seed_chroma * 0.35)),
+                    secondary: TonalPalette::new(hue, (seed_chroma * 0.22).max(10.0)),
+                    tertiary: TonalPalette::new(hue, (seed_chroma * 0.35).max(20.0)),
+                    neutral: TonalPalette::new(hue, (seed_chroma * 0.1).max(4.0).min(8.0)),
+                    neutralvariant: TonalPalette::new(hue, (seed_chroma * 0.17).max(6.0).min(12.0)),
+                    error: TonalPalette::new(get_cmf_error_hue(hue, hue), err_chroma),
+                }
+            }
+            ColorScheme::Expressive => {
+                let primary_hue = sanitize_degrees(hue - 90.0);
+                let secondary_hue = get_rotated_hue(hue, &EXPRESSIVE_SECONDARY_ROTATIONS);
+                let tertiary_hue = get_rotated_hue(hue, &EXPRESSIVE_TERTIARY_ROTATIONS);
+                CoreTonalPalettes {
+                    primary: TonalPalette::new(primary_hue, seed_chroma.max(52.0)),
+                    secondary: TonalPalette::new(secondary_hue, (seed_chroma * 0.65).max(36.0)),
+                    tertiary: TonalPalette::new(tertiary_hue, (seed_chroma * 0.85).max(44.0)),
+                    neutral: TonalPalette::new(hue, (seed_chroma * 0.22).max(10.0).min(18.0)),
+                    neutralvariant: TonalPalette::new(hue, (seed_chroma * 0.34).max(16.0).min(28.0)),
+                    error: TonalPalette::new(get_cmf_error_hue(primary_hue, tertiary_hue), err_chroma),
+                }
+            }
+        });
+    }
+
     let expressive_2025 = matches!(spec_version, ColorSpecVersion::Spec2025);
 
     Ok(match scheme {
@@ -893,6 +979,10 @@ mod tests {
 
         let mut tonal_2025 = generate_core_palettes("#669df6", ColorScheme::TonalSpot, ColorSpecVersion::Spec2025).unwrap();
         assert_ne!(tonal_2025.primary.tone_hex(40), "#3b5e98");
+
+        let mut tonal_2026 = generate_core_palettes("#669df6", ColorScheme::TonalSpot, ColorSpecVersion::Spec2026).unwrap();
+        assert_ne!(tonal_2026.primary.tone_hex(40), tonal_2025.primary.tone_hex(40));
+        assert_ne!(tonal_2026.neutral.tone_hex(4), tonal_2025.neutral.tone_hex(6));
     }
 
     #[test]

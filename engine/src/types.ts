@@ -7,7 +7,7 @@ export type ColorScheme =
   | "neutral"
   | "expressive"
   | "static";
-export type ColorSpecVersion = "2021" | "2025";
+export type ColorSpecVersion = "2021" | "2025" | "2026";
 export type BubbleShadow = "none" | "elevation_4" | "elevation_12" | "elevation_24";
 export type ShelfPosition = "bottom" | "left" | "right";
 export type ShelfDensity = "dense" | "semi_dense" | "comfortable";

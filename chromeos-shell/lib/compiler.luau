@@ -89,25 +89,43 @@ function M.compile(config)
   local hbEnabled = hbCfg.enabled ~= false
   local hbScale = hbEnabled and (tonumber(hbCfg.innerOpacityScale) or 1.0) or 0
   local is2025 = specVersion == "2025"
+  local is2026 = specVersion == "2026"
 
   local function buildMode(mode)
     local isLight = mode == "light"
 
     local surfBase
-    if is2025 then
+    if is2026 then
+      surfBase = isLight and n:toneRgb(98) or n:toneRgb(4)
+    elseif is2025 then
       surfBase = isLight and n:toneRgb(96) or n:toneRgb(6)
     else
       surfBase = isLight and n:toneRgb(99) or n:toneRgb(10)
     end
     local tintSrc = isLight and p:toneRgb(40) or p:toneRgb(80)
-    local surface1 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.09 or 0.07) or 0.05, surfBase)
-    local surface2 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.14 or 0.11) or 0.08, surfBase)
-    local surface3 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.20 or 0.16) or 0.11, surfBase)
-    local surface4 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.23 or 0.19) or 0.12, surfBase)
-    local surface5 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.26 or 0.22) or 0.14, surfBase)
+    local surface1
+    local surface2
+    local surface3
+    local surface4
+    local surface5
+    if is2026 then
+      surface1 = Hct.alphaBlend(nv:toneRgb(isLight and 96 or 6), 0.36, n:toneRgb(isLight and 96 or 6))
+      surface2 = Hct.alphaBlend(nv:toneRgb(isLight and 94 or 9), 0.57, n:toneRgb(isLight and 94 or 9))
+      surface3 = Hct.alphaBlend(nv:toneRgb(isLight and 92 or 12), 0.71, n:toneRgb(isLight and 92 or 12))
+      surface4 = nv:toneRgb(isLight and 90 or 15)
+      surface5 = nv:toneRgb(isLight and 87 or 18)
+    else
+      surface1 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.09 or 0.07) or 0.05, surfBase)
+      surface2 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.14 or 0.11) or 0.08, surfBase)
+      surface3 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.20 or 0.16) or 0.11, surfBase)
+      surface4 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.23 or 0.19) or 0.12, surfBase)
+      surface5 = Hct.alphaBlend(tintSrc, is2025 and (isLight and 0.26 or 0.22) or 0.14, surfBase)
+    end
 
     local primaryContainer
-    if is2025 then
+    if is2026 then
+      primaryContainer = isLight and p:toneRgb(82) or p:toneRgb(35)
+    elseif is2025 then
       primaryContainer = isLight and p:toneRgb(80) or p:toneRgb(30)
     else
       primaryContainer = isLight and p:toneRgb(90) or Hct.alphaBlend(p:toneRgb(30), 0.08, s:toneRgb(30))
@@ -122,7 +140,12 @@ function M.compile(config)
       and Hct.alphaBlend(s:toneRgb(90), 0.28, nv:toneRgb(90))
       or Hct.alphaBlend(s:toneRgb(12), 0.6, n:toneRgb(25))
 
-    local onSurface = isLight and n:toneRgb(10) or n:toneRgb(90)
+    local onSurface
+    if is2026 then
+      onSurface = isLight and nv:toneRgb(12) or nv:toneRgb(95)
+    else
+      onSurface = isLight and n:toneRgb(10) or n:toneRgb(90)
+    end
     local onSurfaceVariant = isLight and nv:toneRgb(30) or nv:toneRgb(80)
     local shadowBase = isLight and n:toneRgb(30) or n:toneRgb(0)
 
@@ -136,27 +159,33 @@ function M.compile(config)
     local sysBorder1Alpha = hbEnabled and (isLight and 0.06 or 0.08) or 0
 
     local systemOnBaseRgb
-    if is2025 then
+    if is2026 then
+      systemOnBaseRgb = isLight and nv:toneRgb(94) or nv:toneRgb(20)
+    elseif is2025 then
       systemOnBaseRgb = isLight and nv:toneRgb(92) or nv:toneRgb(24)
     else
       systemOnBaseRgb = isLight and nv:toneRgb(99) or nv:toneRgb(40)
     end
     local systemOnBaseAlpha = effectiveBlur
-      and (isLight and (is2025 and 0.65 or 0.6) or (is2025 and 0.6 or 0.5))
+      and (isLight
+        and (is2026 and 0.7 or (is2025 and 0.65 or 0.6))
+        or (is2026 and 0.65 or (is2025 and 0.6 or 0.5)))
       or 1.0
     local systemOnBaseOpaqueHex = Hct.rgbToHex(
-      is2025
-        and (isLight and nv:toneRgb(88) or nv:toneRgb(22))
-        or (isLight and nv:toneRgb(95) or nv:toneRgb(30))
+      is2026
+        and (isLight and nv:toneRgb(90) or nv:toneRgb(18))
+        or (is2025
+          and (isLight and nv:toneRgb(88) or nv:toneRgb(22))
+          or (isLight and nv:toneRgb(95) or nv:toneRgb(30)))
     )
     local surface3Hex = Hct.rgbToHex(surface3)
 
     local sysColors = {
       primary = Hct.rgbToHex(isLight and p:toneRgb(40) or p:toneRgb(80)),
-      onPrimary = Hct.rgbToHex(isLight and p:toneRgb(100) or p:toneRgb(20)),
+      onPrimary = Hct.rgbToHex(isLight and p:toneRgb(100) or p:toneRgb(is2026 and 15 or 20)),
       primaryContainer = Hct.rgbToHex(primaryContainer),
-      onPrimaryContainer = Hct.rgbToHex(isLight and p:toneRgb(10) or p:toneRgb(90)),
-      systemPrimaryContainer = Hct.rgbToHex(p:toneRgb((is2025 and isLight) and 70 or 80)),
+      onPrimaryContainer = Hct.rgbToHex(isLight and p:toneRgb(10) or p:toneRgb(is2026 and 95 or 90)),
+      systemPrimaryContainer = Hct.rgbToHex(p:toneRgb(is2026 and (isLight and 72 or 82) or ((is2025 and isLight) and 70 or 80))),
       systemOnPrimaryContainer = Hct.rgbToHex(p:toneRgb(10)),
       secondary = Hct.rgbToHex(isLight and s:toneRgb(40) or s:toneRgb(80)),
       onSecondary = Hct.rgbToHex(isLight and s:toneRgb(100) or s:toneRgb(20)),
@@ -182,7 +211,7 @@ function M.compile(config)
       systemOnBaseOpaque = systemOnBaseOpaqueHex,
       systemOnBase1 = Hct.rgbToHexAlpha(isLight and n:toneRgb(10) or n:toneRgb(99), isLight and 0.06 or 0.1),
 
-      appBase = Hct.rgbToHex(isLight and n:toneRgb(99) or n:toneRgb(8)),
+      appBase = Hct.rgbToHex(is2026 and (isLight and n:toneRgb(98) or n:toneRgb(4)) or (isLight and n:toneRgb(99) or n:toneRgb(8))),
       appBaseShaded = Hct.rgbToHex(isLight and nv:toneRgb(95) or nv:toneRgb(0)),
       baseElevated = Hct.rgbToHex(baseElevated),
       header = Hct.rgbToHex(header),
