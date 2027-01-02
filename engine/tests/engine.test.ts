@@ -450,7 +450,7 @@ test("Noctalia v5.6.0 visual polish: 2x corner_radius_scale, borderless Shelf/ch
   assert.match(t, /\[shell\.launcher\][\s\S]*?colorize_icons = false/);
   assert.match(t, /\[shell\.panel\][\s\S]*?borders = true[\s\S]*?border_color = "#ffffff14"/);
   assert.doesNotMatch(t, /outline_variant/);
-  assert.match(t, /\[bar\.chromeos_shelf\][\s\S]*?concave_edge_corners = false[\s\S]*?border_width = 0\.0[\s\S]*?capsule = false[\s\S]*?capsule_thickness = 0\.68[\s\S]*?capsule_border_width = 0\.0[\s\S]*?end = \["chromeos_status"\]/);
+  assert.match(t, /\[bar\.chromeos_shelf\][\s\S]*?concave_edge_corners = false[\s\S]*?border_width = 0\.0[\s\S]*?capsule = false[\s\S]*?capsule_thickness = 0\.79[\s\S]*?capsule_border_width = 0\.0[\s\S]*?end = \["chromeos_status"\]/);
   assert.doesNotMatch(t, /\[\[bar\.chromeos_shelf\.capsule_group\]\]/);
   assert.match(t, /\[widget\.launcher\][\s\S]*?glyph = "circle-dot"[\s\S]*?scale = 1\.35[\s\S]*?capsule = true/);
   assert.match(t, /\[widget\.taskbar\][\s\S]*?icon_scale = 2\.0[\s\S]*?scale = 1\.1[\s\S]*?colorize_icons = false[\s\S]*?active_indicator_color = "on_surface"/);

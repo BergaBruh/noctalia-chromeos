@@ -135,7 +135,7 @@ export function emitNoctaliaToml(config: ChromeOSThemeConfig): string {
     `auto_hide = ${config.shelf.autoHide}`,
     `border_width = 0.0`,
     `capsule = false`,
-    `capsule_thickness = 0.68`,
+    `capsule_thickness = 0.79`,
     `capsule_border_width = 0.0`,
     `radius = ${shelfRadius}`,
     `margin_edge = ${shelfEdgeMargin}`,
