@@ -68,6 +68,7 @@
   },
   "customizer": {
     "title": "ChromeOS Theme Customizer",
+    "open_studio": "Visual Studio",
     "section": {
       "presets": "Presets",
       "color": "Color & Monet (HCT)",

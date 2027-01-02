@@ -20,6 +20,7 @@ local draft = Theme.defaultThemeConfig()
 local statusMsg = ""
 local statusIsError = false
 local applying = false
+local studioBin = System.findVisualStudioBinary()
 
 local render -- forward declaration
 
@@ -153,7 +154,33 @@ render = function()
   local pillRadius = Theme.effectiveRadius(16, draft)
   local seedHex = Theme.normalizeHex6(draft.color.seedColor, "#669df6")
 
-  -- Header: Title + Close
+  -- Header: Title + optional Visual Studio (when built) + Close
+  local headerActions = {}
+  if studioBin ~= nil then
+    table.insert(headerActions, ui.button({
+      key = "btn-open-studio",
+      text = noctalia.tr("customizer.open_studio"),
+      glyph = "external-link",
+      glyphSize = 14,
+      fontSize = 12,
+      variant = "outline",
+      controlSize = "sm",
+      onClick = function()
+        System.openVisualStudio(studioBin)
+      end,
+    }))
+  end
+  table.insert(headerActions, ui.button({
+    key = "btn-close",
+    glyph = "x",
+    glyphSize = 14,
+    variant = "ghost",
+    controlSize = "sm",
+    onClick = function()
+      panel.close()
+    end,
+  }))
+
   local header = ui.row({
     key = "customizer-header",
     gap = 8,
@@ -184,16 +211,7 @@ render = function()
         flexGrow = 1,
       }),
     }),
-    ui.button({
-      key = "btn-close",
-      glyph = "x",
-      glyphSize = 14,
-      variant = "ghost",
-      controlSize = "sm",
-      onClick = function()
-        panel.close()
-      end,
-    }),
+    ui.row({ gap = 6, align = "center" }, headerActions),
   })
 
   -- Section 1: Presets (2 rows of 3 chips)
@@ -676,6 +694,7 @@ function onOpen()
   statusMsg = ""
   statusIsError = false
   applying = false
+  studioBin = System.findVisualStudioBinary()
   render()
 end
 

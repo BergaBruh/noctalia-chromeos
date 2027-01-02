@@ -1289,4 +1289,96 @@ function M.openSettings(section)
   end
 end
 
+local function repoDirCandidates()
+  local list = {}
+  local seen = {}
+  local function add(dir)
+    if type(dir) ~= "string" then
+      return
+    end
+    local cleaned = trim(dir):gsub("/+$", "")
+    if cleaned == "" or seen[cleaned] then
+      return
+    end
+    seen[cleaned] = true
+    table.insert(list, cleaned)
+  end
+
+  local envRepo = noctalia.getenv("NOCTALIA_CHROMEOS_REPO")
+  if envRepo ~= nil and envRepo ~= "" then
+    add(noctalia.expandPath(envRepo))
+  end
+
+  if noctalia.pluginDir ~= nil then
+    local pdir = noctalia.pluginDir()
+    if type(pdir) == "string" and pdir ~= "" then
+      local stripped = pdir:gsub("/chromeos%-shell/?$", "")
+      if stripped ~= pdir then
+        add(stripped)
+      end
+      add(pdir .. "/..")
+      local legacy = pdir:gsub("/plugin/shell/?$", "")
+      if legacy ~= pdir then
+        add(legacy)
+      end
+      add(pdir .. "/../..")
+    end
+  end
+
+  for _, fallback in ipairs({
+    "~/Documents/noctalia-chromeos",
+    "~/Projects/noctalia-chromeos",
+    "~/noctalia-chromeos",
+  }) do
+    add(noctalia.expandPath(fallback))
+  end
+
+  return list
+end
+
+function M.findVisualStudioBinary()
+  for _, repo in ipairs(repoDirCandidates()) do
+    local releaseBin = repo .. "/studio/target/release/noctalia-chromeos-studio"
+    if noctalia.fileExists(releaseBin) then
+      return releaseBin
+    end
+    local debugBin = repo .. "/studio/target/debug/noctalia-chromeos-studio"
+    if noctalia.fileExists(debugBin) then
+      return debugBin
+    end
+  end
+
+  for _, rawPath in ipairs({
+    "~/.local/bin/noctalia-chromeos-studio",
+    "/usr/local/bin/noctalia-chromeos-studio",
+    "/usr/bin/noctalia-chromeos-studio",
+  }) do
+    local path = noctalia.expandPath(rawPath)
+    if noctalia.fileExists(path) then
+      return path
+    end
+  end
+
+  if noctalia.commandExists("noctalia-chromeos-studio") then
+    return "noctalia-chromeos-studio"
+  end
+
+  return nil
+end
+
+function M.openVisualStudio(explicitBin)
+  local binPath = explicitBin or M.findVisualStudioBinary()
+  if binPath == nil then
+    return false
+  end
+  local argv = { binPath }
+  local nocConfig = noctalia.getenv("NOCTALIA_CONFIG_HOME")
+  if nocConfig ~= nil and nocConfig ~= "" then
+    table.insert(argv, "--config-home")
+    table.insert(argv, noctalia.expandPath(nocConfig) .. "/noctalia")
+  end
+  noctalia.runAsync(argv)
+  return true
+end
+
 return M
