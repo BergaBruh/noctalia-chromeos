@@ -267,41 +267,27 @@ function M.rgbToHct(rgb)
   return { hue = hue, chroma = chroma, tone = tone }
 end
 
-local function cam16JchToRgbLinear(j, chroma, hue)
-  local alpha = (chroma == 0 or j == 0) and 0 or (chroma / math.sqrt(j / 100.0))
-  local t = alpha > 0 and ((alpha / ((1.64 - (0.29 ^ VC.n)) ^ 0.73)) ^ (1.0 / 0.9)) or 0
-  local hRad = (hue * math.pi) / 180.0
-  local eHue = 0.25 * (math.cos(hRad + 2.0) + 3.8)
-  local ac = VC.aw * ((j / 100.0) ^ (1.0 / VC.c / VC.z))
-  local p1 = eHue * (50000.0 / 13.0) * VC.nc * VC.ncb
-  local p2 = ac / VC.nbb
-  local hSin = math.sin(hRad)
-  local hCos = math.cos(hRad)
-  local gamma = (23.0 * (p2 + 0.305) * t) / (23.0 * p1 + 11.0 * t * hCos + 108.0 * t * hSin)
-  local a = gamma * hCos
-  local b = gamma * hSin
-  local rA = (460.0 * p2 + 451.0 * a + 288.0 * b) / 1403.0
-  local gA = (460.0 * p2 - 891.0 * a - 261.0 * b) / 1403.0
-  local bA = (460.0 * p2 - 220.0 * a - 6300.0 * b) / 1403.0
-
-  local function invAdapt(val, rd)
-    if math.abs(val) >= 399.999 then
-      return nil
-    end
-    local base = (27.13 * math.abs(val)) / (400.0 - math.abs(val))
-    return (sign(val) * (100.0 / VC.fl) * (base ^ (1.0 / 0.42))) / rd
-  end
-
-  local rF = invAdapt(rA, VC.rgbD[1])
-  local gF = invAdapt(gA, VC.rgbD[2])
-  local bF = invAdapt(bA, VC.rgbD[3])
-  if rF == nil or gF == nil or bF == nil then
+local function invAdaptScalar(val, rd)
+  local absVal = val < 0 and -val or val
+  if absVal >= 399.999 then
     return nil
   end
-  local xyz = matrixMul({ rF, gF, bF }, CAM16RGB_TO_XYZ)
-  local srgb = matrixMul(xyz, XYZ_TO_SRGB)
-  return { srgb[1], srgb[2], srgb[3], xyz[2] }
+  local base = (27.13 * absVal) / (400.0 - absVal)
+  local mag = (100.0 / VC.fl) * (base ^ (1.0 / 0.42))
+  return (val < 0 and -mag or (val > 0 and mag or 0)) / rd
 end
+
+local C2X_11, C2X_12, C2X_13 = CAM16RGB_TO_XYZ[1][1], CAM16RGB_TO_XYZ[1][2], CAM16RGB_TO_XYZ[1][3]
+local C2X_21, C2X_22, C2X_23 = CAM16RGB_TO_XYZ[2][1], CAM16RGB_TO_XYZ[2][2], CAM16RGB_TO_XYZ[2][3]
+local C2X_31, C2X_32, C2X_33 = CAM16RGB_TO_XYZ[3][1], CAM16RGB_TO_XYZ[3][2], CAM16RGB_TO_XYZ[3][3]
+
+local X2S_11, X2S_12, X2S_13 = XYZ_TO_SRGB[1][1], XYZ_TO_SRGB[1][2], XYZ_TO_SRGB[1][3]
+local X2S_21, X2S_22, X2S_23 = XYZ_TO_SRGB[2][1], XYZ_TO_SRGB[2][2], XYZ_TO_SRGB[2][3]
+local X2S_31, X2S_32, X2S_33 = XYZ_TO_SRGB[3][1], XYZ_TO_SRGB[3][2], XYZ_TO_SRGB[3][3]
+
+local ALPHA_DENOM = (1.64 - (0.29 ^ VC.n)) ^ 0.73
+local INV_C_Z = 1.0 / VC.c / VC.z
+local INV_09 = 1.0 / 0.9
 
 function M.hctToRgb(hue, chroma, tone)
   if tone <= 0.0001 then
@@ -312,62 +298,90 @@ function M.hctToRgb(hue, chroma, tone)
   end
 
   local targetY = yFromLstar(tone)
-
-  local function inGamut(res)
-    if res == nil then
-      return false
-    end
-    local eps = -1e-4
-    return res[1] >= eps and res[1] <= 100.0 + 1e-4
-      and res[2] >= eps and res[2] <= 100.0 + 1e-4
-      and res[3] >= eps and res[3] <= 100.0 + 1e-4
-  end
+  local hRad = (hue * math.pi) / 180.0
+  local eHue = 0.25 * (math.cos(hRad + 2.0) + 3.8)
+  local p1 = eHue * (50000.0 / 13.0) * VC.nc * VC.ncb
+  local hSin = math.sin(hRad)
+  local hCos = math.cos(hRad)
+  local aw = VC.aw
+  local nbb = VC.nbb
+  local rgbD1, rgbD2, rgbD3 = VC.rgbD[1], VC.rgbD[2], VC.rgbD[3]
+  local eps = -1e-4
+  local maxEps = 100.0 + 1e-4
 
   local function findJForChroma(c)
     local low = 0.0
     local high = 100.0
-    local best = nil
-    for _ = 1, 55 do
-      local mid = (low + high) / 2.0
-      local res = cam16JchToRgbLinear(mid, c, hue)
-      if res == nil then
+    local bestR, bestG, bestB, bestY = nil, nil, nil, nil
+    for _ = 1, 26 do
+      local mid = (low + high) * 0.5
+      local alpha = (c == 0 or mid == 0) and 0 or (c / math.sqrt(mid * 0.01))
+      local t = alpha > 0 and ((alpha / ALPHA_DENOM) ^ INV_09) or 0
+      local ac = aw * ((mid * 0.01) ^ INV_C_Z)
+      local p2 = ac / nbb
+      local gamma = (23.0 * (p2 + 0.305) * t) / (23.0 * p1 + 11.0 * t * hCos + 108.0 * t * hSin)
+      local a = gamma * hCos
+      local b = gamma * hSin
+      local rA = (460.0 * p2 + 451.0 * a + 288.0 * b) / 1403.0
+      local gA = (460.0 * p2 - 891.0 * a - 261.0 * b) / 1403.0
+      local bA = (460.0 * p2 - 220.0 * a - 6300.0 * b) / 1403.0
+
+      local rF = invAdaptScalar(rA, rgbD1)
+      local gF = invAdaptScalar(gA, rgbD2)
+      local bF = invAdaptScalar(bA, rgbD3)
+      if rF == nil or gF == nil or bF == nil then
         high = mid
       else
-        if res[4] < targetY then
+        local x = rF * C2X_11 + gF * C2X_12 + bF * C2X_13
+        local y = rF * C2X_21 + gF * C2X_22 + bF * C2X_23
+        local z = rF * C2X_31 + gF * C2X_32 + bF * C2X_33
+        if y < targetY then
           low = mid
         else
           high = mid
         end
-        best = res
+        bestR = x * X2S_11 + y * X2S_12 + z * X2S_13
+        bestG = x * X2S_21 + y * X2S_22 + z * X2S_23
+        bestB = x * X2S_31 + y * X2S_32 + z * X2S_33
+        bestY = y
       end
     end
-    if best == nil or math.abs(best[4] - targetY) > 0.05 then
-      return nil
+    if bestY == nil or math.abs(bestY - targetY) > 0.05 then
+      return nil, nil, nil
     end
-    return best
+    return bestR, bestG, bestB
   end
 
-  local res = findJForChroma(chroma)
-  if not inGamut(res) then
+  local r, g, b = findJForChroma(chroma)
+  local inGamut = r ~= nil
+    and r >= eps and r <= maxEps
+    and g >= eps and g <= maxEps
+    and b >= eps and b <= maxEps
+
+  if not inGamut then
     local cLow = 0.0
     local cHigh = chroma
-    res = findJForChroma(0.0)
-    for _ = 1, 55 do
-      local cMid = (cLow + cHigh) / 2.0
-      local r2 = findJForChroma(cMid)
-      if inGamut(r2) then
+    r, g, b = findJForChroma(0.0)
+    for _ = 1, 24 do
+      local cMid = (cLow + cHigh) * 0.5
+      local r2, g2, b2 = findJForChroma(cMid)
+      if r2 ~= nil
+        and r2 >= eps and r2 <= maxEps
+        and g2 >= eps and g2 <= maxEps
+        and b2 >= eps and b2 <= maxEps
+      then
         cLow = cMid
-        res = r2
+        r, g, b = r2, g2, b2
       else
         cHigh = cMid
       end
     end
   end
 
-  if res == nil then
+  if r == nil then
     return { 128, 128, 128 }
   end
-  return { delinearized(res[1]), delinearized(res[2]), delinearized(res[3]) }
+  return { delinearized(r), delinearized(g), delinearized(b) }
 end
 
 local TonalPalette = {}

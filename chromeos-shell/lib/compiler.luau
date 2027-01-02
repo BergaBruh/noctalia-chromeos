@@ -371,9 +371,14 @@ local function runQueue(commands, index, onDone)
     end
     return
   end
-  noctalia.runAsync(commands[index], function()
+  local started = noctalia.runAsync(commands[index], function()
     runQueue(commands, index + 1, onDone)
   end)
+  if started == false then
+    if onDone then
+      onDone(false, "Failed to run " .. table.concat(commands[index], " "))
+    end
+  end
 end
 
 -- Writes ChromeOS.json, chromeos-tokens.json, and chromeos-theme.json into
@@ -442,8 +447,6 @@ function M.applyLive(themeCfg, configDir, onDone)
   end
 
   local commands = {
-    schemeCmd,
-    { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" },
     { "noctalia", "msg", "config-set", "shell.corner_radius_scale", formatTomlFloat(cornerScale) },
     { "noctalia", "msg", "config-set", "shell.panel.borders", hbEnabled and "true" or "false" },
   }
@@ -459,6 +462,8 @@ function M.applyLive(themeCfg, configDir, onDone)
     "noctalia", "msg", "config-set", "shell.panel.transparency_mode", string.format('"%s"', transparencyMode),
   })
   table.insert(commands, { "noctalia", "msg", "config-reload" })
+  table.insert(commands, schemeCmd)
+  table.insert(commands, { "noctalia", "msg", "theme-mode-set", colorCfg.mode or "dark" })
 
   runQueue(commands, 1, onDone)
 end

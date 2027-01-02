@@ -381,24 +381,29 @@ end
 -- Memoized by (tokensPath mtime, themeCfg mtime, isDark, livePrimary) when themeCfg is nil
 -- so slider drags and rapid UI updates avoid synchronous disk reads + JSON decoding.
 function M.resolveTokens(themeCfg)
+  local cfg = themeCfg or M.loadThemeConfig()
+  local isWallpaper = type(cfg.color) == "table" and cfg.color.source == "wallpaper"
   local isDark = noctalia.isDarkMode()
   local modeKey = isDark and "dark" or "light"
   local livePrimary = safeGetColor("primary")
 
   local tokensPath = nil
   local tokensMtime = -1
-  for _, dir in ipairs(M.configDirCandidates()) do
-    local candidate = dir .. "/chromeos-tokens.json"
-    local mt = fileMtime(candidate)
-    if mt >= 0 then
-      tokensPath = candidate
-      tokensMtime = mt
-      break
+  if not isWallpaper then
+    for _, dir in ipairs(M.configDirCandidates()) do
+      local candidate = dir .. "/chromeos-tokens.json"
+      local mt = fileMtime(candidate)
+      if mt >= 0 then
+        tokensPath = candidate
+        tokensMtime = mt
+        break
+      end
     end
   end
 
   if themeCfg == nil
     and _tokensCache.value ~= nil
+    and _tokensCache.isWallpaper == isWallpaper
     and _tokensCache.tokensPath == tokensPath
     and _tokensCache.tokensMtime == tokensMtime
     and _tokensCache.cfgMtime == _cfgCache.mtime
@@ -480,8 +485,9 @@ function M.resolveTokens(themeCfg)
     base.systemOnErrorContainer = liveOnError
   end
 
-  -- Layer exact compiled ChromeOS tokens from Stream A compiler when available
-  if tokensPath ~= nil then
+  -- Layer exact compiled ChromeOS tokens only when using a static seed palette.
+  -- In wallpaper mode, keep Noctalia's live noctalia.getColor() palette intact.
+  if not isWallpaper and tokensPath ~= nil then
     local raw = noctalia.readFile(tokensPath)
     if raw ~= nil and raw ~= "" then
       local parsed = noctalia.json.decode(raw)
@@ -502,7 +508,6 @@ function M.resolveTokens(themeCfg)
   end
 
   -- Apply surfaceOpacity / highlightBorder scale from chromeos-theme.json
-  local cfg = themeCfg or M.loadThemeConfig()
   local mat = cfg.material or {}
   local blurOn = mat.blurEnabled ~= false
   local surfaceAlpha = tonumber(mat.surfaceOpacity) or 0.90
@@ -526,6 +531,7 @@ function M.resolveTokens(themeCfg)
   base.isDark = isDark
 
   if themeCfg == nil then
+    _tokensCache.isWallpaper = isWallpaper
     _tokensCache.tokensPath = tokensPath
     _tokensCache.tokensMtime = tokensMtime
     _tokensCache.cfgMtime = _cfgCache.mtime

@@ -216,7 +216,8 @@ render = function()
   })
 
   -- Section 2: Color & Monet (HCT)
-  local colorSection = sectionCard(tokens, draft, "sec-color", noctalia.tr("customizer.section.color"), {
+  local isWallpaperSource = draft.color.source == "wallpaper"
+  local colorChildren = {
     ui.row({ gap = 6, align = "center" }, {
       ui.label({
         text = noctalia.tr("customizer.mode"),
@@ -281,7 +282,18 @@ render = function()
         end,
       }),
     }),
-    ui.row({ gap = 6, align = "center" }, {
+  }
+
+  if isWallpaperSource then
+    table.insert(colorChildren, ui.label({
+      key = "wallpaper-source-hint",
+      text = noctalia.tr("customizer.wallpaper_source_hint"),
+      fontSize = 11,
+      color = tokens.onSurfaceVariant,
+      maxLines = 2,
+    }))
+  else
+    table.insert(colorChildren, ui.row({ gap = 6, align = "center" }, {
       ui.label({
         text = noctalia.tr("customizer.spec_version"),
         fontSize = 12,
@@ -298,8 +310,8 @@ render = function()
         draft.preset = "custom"
         render()
       end),
-    }),
-    ui.row({ gap = 8, align = "center" }, {
+    }))
+    table.insert(colorChildren, ui.row({ gap = 8, align = "center" }, {
       ui.box({
         width = 20,
         height = 20,
@@ -314,8 +326,8 @@ render = function()
         fontWeight = "medium",
         color = tokens.onSurface,
       }),
-    }),
-    ui.colorPicker({
+    }))
+    table.insert(colorChildren, ui.colorPicker({
       key = "seed-color-picker",
       value = seedHex:upper(),
       alpha = false,
@@ -332,13 +344,15 @@ render = function()
         draft.preset = "custom"
         render()
       end,
-    }),
-    toggleRow(tokens, "toggle-harmonize", noctalia.tr("customizer.harmonize"), draft.color.harmonizeStatus, function(v)
+    }))
+    table.insert(colorChildren, toggleRow(tokens, "toggle-harmonize", noctalia.tr("customizer.harmonize"), draft.color.harmonizeStatus, function(v)
       draft.color.harmonizeStatus = v
       draft.preset = "custom"
       render()
-    end),
-  })
+    end))
+  end
+
+  local colorSection = sectionCard(tokens, draft, "sec-color", noctalia.tr("customizer.section.color"), colorChildren)
 
   -- Section 3: Materials & Blur
   local materialSection = sectionCard(tokens, draft, "sec-material", noctalia.tr("customizer.section.material"), {

@@ -17,13 +17,22 @@ end
 -- ── Pure Luau HCT Palette Compilation & Live Apply ──────────────────────────
 
 function M.applyTheme(themeCfg, onDone)
-  Theme.saveDraftThemeConfig(themeCfg)
-  Compiler.applyLive(themeCfg, Theme.configDir(), function(ok, err)
+  local finished = false
+  local function finish(ok, err)
+    if finished then
+      return
+    end
+    finished = true
     Theme.invalidateCache()
     if onDone then
       onDone(ok, err)
     end
-  end)
+  end
+  Theme.saveDraftThemeConfig(themeCfg)
+  local ok, err = pcall(Compiler.applyLive, themeCfg, Theme.configDir(), finish)
+  if not ok then
+    finish(false, tostring(err))
+  end
 end
 
 -- ── Audio (PipeWire / wpctl + noctalia msg, with >= 60ms slider throttle) ───
