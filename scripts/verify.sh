@@ -137,7 +137,6 @@ sed \
   -e 's/{{BLUR_OFFSET}}/3.0/g' \
   -e 's/{{BLUR_NOISE}}/0.02/g' \
   -e 's/{{BLUR_SATURATION}}/1.1/g' \
-  -e 's/{{BLUR_ENABLED}}/true/g' \
   -e 's/{{WINDOW_CORNER_RADIUS}}/12/g' \
   "$REPO_ROOT/templates/niri/chromeos-blur.kdl.tmpl" > "$TMPL_OUT/chromeos-blur.kdl"
 

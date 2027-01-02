@@ -527,10 +527,12 @@ test("CLI compile, apply (--no-reload), validate, presets, and noctalia theme --
     assert.ok(fs.existsSync(path.join(outDir, "90-chromeos.toml")));
     assert.ok(fs.existsSync(path.join(outDir, "chromeos-blur.kdl")));
 
-    // Verify Niri KDL contents
+    // Verify Niri KDL contents: rely on Noctalia's ext-background-effect blur regions
+    // (only `xray false`, never forcing `blur true` over the full-height layer surface)
     const kdl = fs.readFileSync(path.join(outDir, "chromeos-blur.kdl"), "utf8");
     assert.match(kdl, /blur \{/);
     assert.match(kdl, /xray false/);
+    assert.doesNotMatch(kdl, /^\s*blur true\b/m);
     assert.match(kdl, /geometry-corner-radius 12/);
 
     // Verify opaque preset disables blur in KDL & TOML

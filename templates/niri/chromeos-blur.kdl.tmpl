@@ -11,11 +11,14 @@
 //     {{BLUR_OFFSET}}          = 3.0    (blurSigma / 10.0)
 //     {{BLUR_NOISE}}           = 0.02   (subtle anti-banding glass grain)
 //     {{BLUR_SATURATION}}      = 1.1    (GM3 chroma preservation behind glass)
-//     {{BLUR_ENABLED}}         = true   (true | false)
 //     {{WINDOW_CORNER_RADIUS}} = 12     (ChromeOS Ash restored window radius)
 //
 // Notes:
 //   - Requires Niri 26.04+ with `ext-background-effects` blur support.
+//   - Noctalia publishes exact `ext-background-effect` blur regions automatically
+//     for its bars, panels, dock, notifications, and OSD. Do NOT force `blur true`
+//     on the layer-rule, or Niri will blur the entire full-height layer surface
+//     rectangle before panels draw/animate.
 //   - `xray false` ensures Noctalia's Shelf, Quick Settings, Notification Center,
 //     and Bubble Launcher blur the real windows beneath them rather than cutting
 //     through to the wallpaper.
@@ -30,12 +33,11 @@ blur {
     saturation {{BLUR_SATURATION}}
 }
 
-// Blur all Noctalia v5.6.0 shell surfaces (Shelf, Quick Settings, Launcher,
-// Notification toasts/center, OSD, attached panels) without wallpaper x-ray.
+// Disable xray on Noctalia v5.6.0+ shell surfaces without overriding client
+// ext-background-effect blur regions (add `blur false` to disable blur entirely).
 layer-rule {
     match namespace="^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
     background-effect {
-        blur {{BLUR_ENABLED}}
         xray false
     }
 }
